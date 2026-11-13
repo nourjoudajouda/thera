@@ -29,13 +29,13 @@ class PatientFamilyController extends Controller
         $record = Patient::accessibleTo($request->user())->where('public_id', $patient)->firstOrFail();
         $record->recordAccess('profile_read', $request->user()->id);
 
-        return response()->json(['data' => $record->only('public_id', 'name', 'phone', 'birth_date', 'gender', 'address', 'health_information', 'booking_enabled')])->header('Cache-Control', 'private, no-store');
+        return response()->json(['data' => $record->only('public_id', 'name', 'phone', 'birth_date', 'gender', 'address', 'personal_information', 'health_information', 'booking_enabled')])->header('Cache-Control', 'private, no-store');
     }
 
     public function updateProfile(Request $request, string $patient): JsonResponse
     {
         $record = Patient::accessibleTo($request->user())->where('public_id', $patient)->firstOrFail();
-        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:150'], 'birth_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'], 'gender' => ['nullable', 'in:male,female,unspecified'], 'address' => ['nullable', 'string', 'max:500'], 'health_information' => ['sometimes', 'array:blood_group,allergies,medications,family_history,emergency_contact'], 'health_information.*' => ['nullable', 'string', 'max:2000']]);
+        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:150'], 'birth_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'], 'gender' => ['nullable', 'in:male,female,unspecified'], 'address' => ['nullable', 'string', 'max:500'], 'personal_information' => ['sometimes', 'array:governorate,town,marital_status,alternative_phone'], 'personal_information.governorate' => ['nullable', 'string', 'max:100'], 'personal_information.town' => ['nullable', 'string', 'max:100'], 'personal_information.marital_status' => ['nullable', 'string', 'max:30'], 'personal_information.alternative_phone' => ['nullable', 'regex:/^\+[1-9][0-9]{7,14}$/'], 'health_information' => ['sometimes', 'array:blood_group,allergies,medications,family_history,emergency_contact'], 'health_information.*' => ['nullable', 'string', 'max:2000']]);
         if ($record->user_id !== $request->user()->id) {
             unset($data['name'],$data['birth_date'],$data['gender']);
         }

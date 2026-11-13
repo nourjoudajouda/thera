@@ -72,4 +72,16 @@ class PatientApiAuthenticationTest extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 0);
         $this->postJson('/api/v1/auth/reset-password', $data)->assertUnprocessable();
     }
+
+    public function test_personal_information_survives_health_updates_and_unknown_fields_are_rejected(): void
+    {
+        $token = $this->registerPatient();
+        $this->withToken($token)->putJson('/api/v1/patient/profile', ['personal_information' => ['town' => 'Nablus', 'governorate' => 'Nablus', 'marital_status' => 'single', 'alternative_phone' => '+970599123457']])->assertOk()->assertJsonPath('data.patient.personal_information.town', 'Nablus');
+        $this->withToken($token)->putJson('/api/v1/patient/profile', ['health_information' => ['allergies' => 'Self reported']])->assertOk()->assertJsonPath('data.patient.personal_information.alternative_phone', '+970599123457');
+        $this->withToken($token)->putJson('/api/v1/patient/profile', ['personal_information' => ['user_id' => 999]])->assertUnprocessable()->assertJsonValidationErrors('personal_information');
+        $this->withToken($token)->putJson('/api/v1/patient/profile', ['personal_information' => ['alternative_phone' => 'invalid']])->assertUnprocessable()->assertJsonValidationErrors('personal_information.alternative_phone');
+        $patient = Patient::firstOrFail();
+        $other = Patient::factory()->create();
+        $this->actingAs($other->user, 'sanctum')->getJson('/api/v1/patients/'.$patient->public_id.'/profile')->assertNotFound();
+    }
 }
