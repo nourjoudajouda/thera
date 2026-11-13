@@ -4,7 +4,7 @@
     $nextDate = match($mode) { 'month'=>$day->addMonthNoOverflow(), 'week'=>$day->addWeek(), default=>$day->addDay() };
     $todayDate = Carbon\CarbonImmutable::today(config('thera.schedule_timezone'));
     $months = [1=>'يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-    $filters = request()->only(['status','search','arrival','weekday','payment_status','categories','categories_present']);
+    $filters = request()->only(['status','search','arrival','weekday','payment_status','membership','categories','categories_present']);
 @endphp
 <nav class="appointments-breadcrumb" aria-label="مسار الصفحة"><span data-i18n="العمل اليومي">العمل اليومي</span><span class="material-symbols-outlined">chevron_left</span><a href="{{ route('doctor.appointments.index') }}" data-i18n="المواعيد">المواعيد</a><span class="material-symbols-outlined">chevron_left</span><span class="current">{{ $periodLabel }}</span></nav>
 <header class="appointments-heading-row">
@@ -19,6 +19,7 @@
     <header class="offcanvas-header"><div><h2 id="appointments-filter-title">تصفية المواعيد</h2><p>تتحدث النتائج مباشرة عند تغيير أي معيار.</p></div><button type="button" class="appointments-filter-close" data-bs-dismiss="offcanvas" aria-label="إغلاق التصفية"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
     <div class="offcanvas-body"><form id="appointments-filter-form" data-thera-filter method="GET" action="{{ route('doctor.appointments.index') }}" class="d-grid gap-4"><input type="hidden" name="view" value="{{ $mode }}">
         <div><label for="appointments-date" class="form-label" data-i18n="التاريخ">التاريخ</label><input type="date" id="appointments-date" name="date" class="form-control font-num" value="{{ $day->toDateString() }}" required></div>
+        <div><label for="appointments-membership" class="form-label">جهة الموعد</label><select class="form-select" id="appointments-membership" name="membership" data-appointment-select><option value="">كل العيادات والمراكز</option>@foreach($appointmentLocations as $location)@php($locationLabel = match($location->facility->type) {'clinic'=>'عيادتي','medical_center'=>'المركز','hospital'=>'المستشفى',default=>'المنشأة'})<option value="{{ $location->id }}" @selected($membershipId===$location->id)>{{ $locationLabel }} · {{ $location->facility->name }}</option>@endforeach</select><div class="form-text">اختر العيادة أو المركز لعرض مواعيده فقط.</div></div>
         @if($mode!=='month')
             <div><label for="appointments-search" class="form-label">اسم المريض أو رقم التواصل</label><input class="form-control" id="appointments-search" name="search" value="{{ request('search') }}" maxlength="100" placeholder="البحث ضمن مواعيدك"></div>
             <div><label for="appointments-status" class="form-label" data-i18n="حالة الموعد">حالة الموعد</label><select class="form-select" id="appointments-status" name="status" data-appointment-select><option value="" data-i18n="كل الحالات">كل الحالات</option>@foreach(App\Models\DoctorAppointment::STATUSES as $value=>$label)<option value="{{ $value }}" @selected(request('status')===$value)>{{ $label }}</option>@endforeach</select></div>

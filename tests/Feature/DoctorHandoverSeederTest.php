@@ -8,6 +8,7 @@ use App\Models\DoctorAppointment;
 use App\Models\DoctorExternalReport;
 use App\Models\DoctorPatient;
 use App\Models\DoctorVisit;
+use App\Models\FacilityUser;
 use App\Models\Patient;
 use App\Models\PatientReminder;
 use Database\Seeders\SpecialtySeeder;
@@ -48,7 +49,7 @@ class DoctorHandoverSeederTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
-    public function test_full_reset_preserves_only_verified_doctor_login_backs_up_old_rows_and_seeds_consistent_two_weeks(): void
+    public function test_full_reset_preserves_verified_doctor_and_all_admin_accounts_backs_up_old_rows_and_seeds_consistent_two_weeks(): void
     {
         Storage::fake('local');
         $this->travelTo(now()->setDate(2026, 11, 2)->setTime(22, 0));
@@ -56,6 +57,12 @@ class DoctorHandoverSeederTest extends TestCase
         $login = $doctor->only(['id', 'email', 'password', 'phone', 'remember_token', 'verification_status']);
         $old = DoctorAppointment::factory()->create();
         $admin = Admin::factory()->create();
+        $inactiveAdmin = Admin::factory()->create(['is_active' => false]);
+        $facilityUser = FacilityUser::factory()->create();
+        $adminBefore = $admin->fresh()->getAttributes();
+        $inactiveAdminBefore = $inactiveAdmin->fresh()->getAttributes();
+        $facilityUserBefore = $facilityUser->fresh()->getAttributes();
+        $facilityBefore = $facilityUser->facility->fresh()->getAttributes();
         Mail::fake();
         Notification::fake();
 
@@ -63,12 +70,19 @@ class DoctorHandoverSeederTest extends TestCase
 
         $this->assertSame($login, $doctor->fresh()->only(array_keys($login)));
         $this->assertDatabaseCount('doctors', 1);
-        $this->assertModelMissing($admin);
+        $this->assertSame($adminBefore, $admin->fresh()->getAttributes());
+        $this->assertSame($inactiveAdminBefore, $inactiveAdmin->fresh()->getAttributes());
+        $this->assertDatabaseCount('admins', 2);
+        $this->assertSame($facilityUserBefore, $facilityUser->fresh()->getAttributes());
+        $this->assertSame($facilityBefore, $facilityUser->facility->fresh()->getAttributes());
+        $this->assertDatabaseCount('facility_users', 1);
         $this->assertModelMissing($old);
         $paths = Storage::disk('local')->files('handover-backups');
         $this->assertCount(1, $paths);
         $backup = json_decode(Storage::disk('local')->get($paths[0]), true, flags: JSON_THROW_ON_ERROR);
         $this->assertCount(2, $backup['tables']['doctors']);
+        $this->assertCount(2, $backup['tables']['admins']);
+        $this->assertCount(1, $backup['tables']['facility_users']);
         $this->assertSame($old->id, $backup['tables']['doctor_appointments'][0]['id']);
         $this->assertDatabaseCount('doctor_patients', 24);
         $this->assertDatabaseCount('patients', 12);

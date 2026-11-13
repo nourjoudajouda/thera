@@ -10,6 +10,7 @@ use App\Models\DoctorExternalReport;
 use App\Models\DoctorPayment;
 use App\Models\DoctorReferral;
 use App\Models\DoctorVisit;
+use App\Models\FacilityDoctorInvitation;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -59,6 +60,28 @@ class DoctorShellTest extends TestCase
         $this->actingAs($doctor->fresh(), 'doctor')->getJson(route('doctor.shell.notifications'))->assertOk()->assertExactJson(['items' => [], 'total' => 0]);
     }
 
+    public function test_pending_facility_invitation_is_a_mandatory_doctor_notification_scoped_to_the_account(): void
+    {
+        $doctor = Doctor::factory()->create();
+        $otherDoctor = Doctor::factory()->create();
+        FacilityDoctorInvitation::factory()->create(['doctor_id' => $doctor->id]);
+        FacilityDoctorInvitation::factory()->create(['doctor_id' => $otherDoctor->id]);
+        FacilityDoctorInvitation::factory()->create([
+            'doctor_id' => $doctor->id,
+            'status' => FacilityDoctorInvitation::STATUS_ACCEPTED,
+            'responded_at' => now(),
+        ]);
+
+        $this->actingAs($doctor, 'doctor')
+            ->getJson(route('doctor.shell.notifications'))
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('items.0.key', 'facility_invitations')
+            ->assertJsonPath('items.0.count', 1)
+            ->assertJsonPath('items.0.label', 'دعوات مراكز بانتظار ردك')
+            ->assertJsonPath('items.0.url', route('doctor.account.facility-invitations.index'));
+    }
+
     #[TestWith(['doctor.dashboard'])]
     #[TestWith(['doctor.appointments.index'])]
     #[TestWith(['doctor.appointments.create'])]
@@ -75,6 +98,7 @@ class DoctorShellTest extends TestCase
     #[TestWith(['doctor.account.settings'])]
     #[TestWith(['doctor.account.professional-profile'])]
     #[TestWith(['doctor.account.verification'])]
+    #[TestWith(['doctor.account.facility-invitations.index'])]
     public function test_main_workspace_pages_render_one_shared_accessible_account_menu_and_topbar(string $route): void
     {
         $doctor = Doctor::factory()->create(['verification_status' => 'verified', 'name' => 'د. هبة عادل']);

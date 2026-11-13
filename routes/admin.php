@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ApprovalDocumentController;
 use App\Http\Controllers\Admin\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DoctorController;
+use App\Http\Controllers\Admin\FacilityVerificationApprovalController;
 use App\Http\Controllers\Admin\MedicationApprovalController;
 use App\Http\Controllers\Admin\PatientDelegationController;
 use App\Http\Controllers\Admin\PatientReviewController;
@@ -33,6 +34,13 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('approvals.achievements.evidence');
         Route::get('approvals/verifications/{verificationRequest}/documents/{documentType}', [ApprovalDocumentController::class, 'verification'])
             ->name('approvals.verifications.document');
+        Route::get('approvals/facility-verifications/{facilityVerificationRequest}', [FacilityVerificationApprovalController::class, 'show'])
+            ->name('approvals.facility-verifications.show');
+        Route::patch('approvals/facility-verifications/{facilityVerificationRequest}', [FacilityVerificationApprovalController::class, 'update'])
+            ->middleware('throttle:20,1')
+            ->name('approvals.facility-verifications.update');
+        Route::get('approvals/facility-verifications/{facilityVerificationRequest}/documents/{documentType}', [ApprovalDocumentController::class, 'facilityVerification'])
+            ->name('approvals.facility-verifications.document');
         Route::patch('approvals/{type}/{id}', [ApprovalController::class, 'update'])
             ->whereIn('type', ['specialty', 'credential', 'achievement', 'facility-membership', 'facility-proposal', 'doctor-verification'])
             ->whereNumber('id')

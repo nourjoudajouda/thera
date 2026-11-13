@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['doctor_facility_id', 'name', 'description', 'price_minor', 'currency', 'duration_minutes', 'instructions', 'is_active'])]
+#[Fillable(['doctor_facility_id', 'facility_service_id', 'name', 'description', 'price_minor', 'currency', 'duration_minutes', 'instructions', 'is_active'])]
 class DoctorService extends Model
 {
     /** @use HasFactory<DoctorServiceFactory> */
@@ -19,6 +19,11 @@ class DoctorService extends Model
     public function doctorFacility(): BelongsTo
     {
         return $this->belongsTo(DoctorFacility::class);
+    }
+
+    public function facilityService(): BelongsTo
+    {
+        return $this->belongsTo(FacilityService::class);
     }
 
     public function isBookingEnabled(): bool

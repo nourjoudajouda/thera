@@ -23,6 +23,17 @@ class FacilityFactory extends Factory
             'city' => fake()->city(),
             'bookings_enabled' => fake()->boolean(),
             'is_active' => true,
+            'verification_status' => 'verified',
+            'profile_completed_at' => now(),
         ];
+    }
+
+    public function profileIncomplete(): static
+    {
+        return $this->state(fn (): array => [
+            'city' => null,
+            'verification_status' => 'profile_incomplete',
+            'profile_completed_at' => null,
+        ]);
     }
 }

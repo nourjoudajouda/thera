@@ -14,6 +14,7 @@ use App\Models\DoctorSpecialty;
 use App\Models\DoctorVerificationRequest;
 use App\Models\DoctorVisit;
 use App\Models\FacilityProposal;
+use App\Models\FacilityVerificationRequest;
 use App\Models\Medication;
 use App\Services\PatientNotificationPublisher;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -57,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
         View::composer('admin.layouts.app', function (ViewInstance $view): void {
             $view->with('adminPendingApprovalCount',
                 DoctorVerificationRequest::query()->where('status', DoctorVerificationRequest::STATUS_SUBMITTED)->count()
+                + FacilityVerificationRequest::query()->where('status', FacilityVerificationRequest::STATUS_SUBMITTED)->count()
                 + DoctorSpecialty::query()->where('verification_status', DoctorSpecialty::STATUS_PENDING)->count()
                 + DoctorCredential::query()->where('verification_status', DoctorCredential::STATUS_PENDING)->count()
                 + DoctorAchievement::query()->where('verification_status', DoctorAchievement::STATUS_PENDING)->count()

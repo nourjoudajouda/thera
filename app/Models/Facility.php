@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'type', 'city', 'bookings_enabled', 'is_active'])]
+#[Fillable(['name', 'type', 'city', 'phone', 'email', 'area', 'address', 'bookings_enabled', 'is_active', 'verification_status', 'profile_completed_at'])]
 class Facility extends Model
 {
     public function checkInCode(): string
@@ -24,12 +24,38 @@ class Facility extends Model
         return $this->hasMany(DoctorFacility::class);
     }
 
+    public function doctorInvitations(): HasMany
+    {
+        return $this->hasMany(FacilityDoctorInvitation::class);
+    }
+
+    public function users(): HasMany
+    {
+        return $this->hasMany(FacilityUser::class);
+    }
+
+    public function specialtyAssignments(): HasMany
+    {
+        return $this->hasMany(FacilitySpecialty::class);
+    }
+
+    public function services(): HasMany
+    {
+        return $this->hasMany(FacilityService::class);
+    }
+
+    public function verificationRequests(): HasMany
+    {
+        return $this->hasMany(FacilityVerificationRequest::class);
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'bookings_enabled' => 'boolean',
             'is_active' => 'boolean',
+            'profile_completed_at' => 'datetime',
         ];
     }
 }

@@ -11,6 +11,7 @@ use App\Models\DoctorSpecialty;
 use App\Models\DoctorVerificationRequest;
 use App\Models\Facility;
 use App\Models\FacilityProposal;
+use App\Models\FacilityVerificationRequest;
 use App\Models\Medication;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -67,6 +68,13 @@ class ApprovalController extends Controller
                 ->with('doctor:id,name,email,professional_title')
                 ->where('status', DoctorVerificationRequest::STATUS_SUBMITTED)
                 ->latest('submitted_at')
+                ->limit(50)
+                ->get(),
+            'facilityVerificationRequests' => FacilityVerificationRequest::query()
+                ->with('facility:id,name,type,city,phone,email')
+                ->where('status', FacilityVerificationRequest::STATUS_SUBMITTED)
+                ->latest('submitted_at')
+                ->latest('id')
                 ->limit(50)
                 ->get(),
         ]);

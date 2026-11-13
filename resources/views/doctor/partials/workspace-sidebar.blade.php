@@ -74,6 +74,10 @@
 <span class="material-symbols-outlined text-[20px] flex-shrink-0">account_balance_wallet</span>
 <span class="nav-label" data-i18n="التحصيل والمستحقات">التحصيل والمستحقات</span>
 </a>
+<a class="nav-item flex items-center gap-3 px-4 h-[46px] rounded-xl transition-all text-base text-slate-300 hover:text-white hover:bg-white/5 font-semibold" href="{{ route('doctor.account.facility-invitations.index') }}">
+<span class="material-symbols-outlined text-[20px] flex-shrink-0">domain_add</span>
+<span class="nav-label">دعوات المراكز</span>
+</a>
 <a class="nav-item flex items-center gap-3 px-4 h-[46px] rounded-xl transition-all text-base text-slate-300 hover:text-white hover:bg-white/5 font-semibold" href="{{ route('doctor.account.settings') }}">
 <span class="material-symbols-outlined text-[20px] flex-shrink-0">settings</span>
 <span class="nav-label" data-i18n="الإعدادات">الإعدادات</span>

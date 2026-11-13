@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureFacilityUserIsActive;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,15 +14,22 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->alias([
+            'facility.active' => EnsureFacilityUserIsActive::class,
+        ]);
         $middleware->redirectGuestsTo(
-            fn (Request $request): string => $request->is('admin/*') || $request->is('admin')
-                ? route('admin.login')
-                : route('doctor.login'),
+            fn (Request $request): string => match (true) {
+                $request->is('admin/*'), $request->is('admin') => route('admin.login'),
+                $request->is('medical-center/*'), $request->is('medical-center') => route('facility.login'),
+                default => route('doctor.login'),
+            },
         );
         $middleware->redirectUsersTo(
-            fn (Request $request): string => $request->is('admin/*') || $request->is('admin')
-                ? route('admin.dashboard')
-                : route('doctor.dashboard'),
+            fn (Request $request): string => match (true) {
+                $request->is('admin/*'), $request->is('admin') => route('admin.dashboard'),
+                $request->is('medical-center/*'), $request->is('medical-center') => route('facility.dashboard'),
+                default => route('doctor.dashboard'),
+            },
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {

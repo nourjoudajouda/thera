@@ -4,6 +4,8 @@ window.initDoctorServices = () => {
     if (!drawer || !window.bootstrap) return;
     if (window.jQuery?.fn.select2) {
         window.jQuery('[data-service-select]').each(function () {
+            if (window.jQuery(this).hasClass('select2-hidden-accessible')) return;
+
             window.jQuery(this).select2({
                 dir: 'rtl', width: '100%', minimumResultsForSearch: 0,
                 dropdownParent: window.jQuery(this.closest('.offcanvas') || document.body),

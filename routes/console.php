@@ -15,4 +15,4 @@ Artisan::command('thera:reset-journey {--apply : Explicitly replace all local pa
 
 Artisan::command('thera:prepare-handover {--apply : Explicitly replace local data after a verified full backup} {--date= : Display base date in Y-m-d format}', function (): void {
     app(DoctorHandoverSeeder::class)->setContainer(app())->setCommand($this)->__invoke(['apply' => (bool) $this->option('apply'), 'date' => $this->option('date')]);
-})->purpose('Rebuild the local handover data, preserve only the verified doctor login and seed the next fourteen days');
+})->purpose('Rebuild local handover data, preserve the verified doctor login and all administrator accounts, and seed the next fourteen days');

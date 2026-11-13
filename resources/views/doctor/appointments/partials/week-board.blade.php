@@ -17,7 +17,7 @@
                 @empty
                     <div class="weekly-empty">لا توجد مواعيد مسجلة لهذا اليوم ضمن الفلاتر المختارة.</div>
                 @endforelse
-                <a class="weekly-day-link" href="{{ route('doctor.appointments.index',['view'=>'list','date'=>$calendarDay['date']->toDateString()]) }}">عرض اليوم<span class="material-symbols-outlined">arrow_back</span></a>
+                <a class="weekly-day-link" href="{{ route('doctor.appointments.index',[...request()->only(['membership']),'view'=>'list','date'=>$calendarDay['date']->toDateString()]) }}">عرض اليوم<span class="material-symbols-outlined">arrow_back</span></a>
             </div>
         </article>
     @endforeach
