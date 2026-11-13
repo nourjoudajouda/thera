@@ -2,6 +2,7 @@
 
 use App\Models\Admin;
 use App\Models\Doctor;
+use App\Models\FacilityUser;
 use App\Models\User;
 
 return [
@@ -52,6 +53,10 @@ return [
             'driver' => 'session',
             'provider' => 'admins',
         ],
+        'facility' => [
+            'driver' => 'session',
+            'provider' => 'facility_users',
+        ],
     ],
 
     /*
@@ -83,6 +88,10 @@ return [
         'admins' => [
             'driver' => 'eloquent',
             'model' => Admin::class,
+        ],
+        'facility_users' => [
+            'driver' => 'eloquent',
+            'model' => FacilityUser::class,
         ],
 
         // 'users' => [

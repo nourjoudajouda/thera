@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['doctor_id', 'facility_id', 'role', 'membership_status', 'rejection_reason', 'is_public'])]
+#[Fillable(['doctor_id', 'facility_id', 'specialty_id', 'role', 'membership_status', 'rejection_reason', 'is_public'])]
 class DoctorFacility extends Model
 {
     /** @use HasFactory<DoctorFacilityFactory> */
@@ -34,6 +34,11 @@ class DoctorFacility extends Model
         return $this->hasMany(DoctorService::class);
     }
 
+    public function staffAuthorizations(): HasMany
+    {
+        return $this->hasMany(DoctorFacilityStaffAuthorization::class);
+    }
+
     public function schedule(): HasOne
     {
         return $this->hasOne(DoctorSchedule::class);
@@ -42,6 +47,11 @@ class DoctorFacility extends Model
     public function facility(): BelongsTo
     {
         return $this->belongsTo(Facility::class);
+    }
+
+    public function specialty(): BelongsTo
+    {
+        return $this->belongsTo(Specialty::class);
     }
 
     /** @return array<string, string> */

@@ -7,6 +7,8 @@ use App\Models\DoctorAppointment;
 use App\Models\DoctorExternalReport;
 use App\Models\DoctorPayment;
 use App\Models\DoctorReferral;
+use App\Models\FacilityDoctorInvitation;
+use App\Notifications\FacilityAppointmentChanged;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +23,34 @@ class DoctorShellController extends Controller
         $appointments = DoctorAppointment::query()->where('doctor_id', $doctor->id)->where('status', 'confirmed')
             ->whereBetween('starts_at', [$today->utc(), $today->addDay()->utc()->subSecond()]);
         $items = [];
+        $pendingInvitationCount = FacilityDoctorInvitation::query()
+            ->whereBelongsTo($doctor)
+            ->where('status', FacilityDoctorInvitation::STATUS_PENDING)
+            ->count();
+
+        if ($pendingInvitationCount > 0) {
+            $items[] = [
+                'key' => 'facility_invitations',
+                'count' => $pendingInvitationCount,
+                'label' => 'دعوات مراكز بانتظار ردك',
+                'icon' => 'domain_add',
+                'url' => route('doctor.account.facility-invitations.index'),
+            ];
+        }
+
+        $facilityAppointmentChanges = $doctor->unreadNotifications()
+            ->where('type', FacilityAppointmentChanged::class)
+            ->count();
+        if ($preferences['appointments'] && $facilityAppointmentChanges > 0) {
+            $items[] = [
+                'key' => 'facility_appointment_changes',
+                'count' => $facilityAppointmentChanges,
+                'label' => 'تحديثات مواعيد من المركز',
+                'icon' => 'event_note',
+                'url' => route('doctor.appointments.index', ['view' => 'list']),
+            ];
+        }
+
         if ($preferences['appointments'] && ($count = (clone $appointments)->count())) {
             $items[] = ['key' => 'appointments', 'count' => $count, 'label' => 'مواعيد اليوم', 'icon' => 'calendar_today', 'url' => route('doctor.appointments.index', ['view' => 'list', 'date' => $today->toDateString()])];
         }

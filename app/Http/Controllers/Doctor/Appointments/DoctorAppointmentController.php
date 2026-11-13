@@ -15,9 +15,11 @@ use App\Models\DoctorService;
 use App\Models\Patient;
 use App\Models\PatientDirectoryEvent;
 use App\Models\User;
+use App\Notifications\FacilityAppointmentChanged;
 use App\Notifications\PatientAccountCreated;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -35,7 +37,35 @@ class DoctorAppointmentController extends Controller
     public function index(Request $request): View
     {
         $doctor = $request->user('doctor');
-        $date = $request->validate(['date' => ['nullable', 'date_format:Y-m-d'], 'view' => ['nullable', Rule::in(['day', 'list', 'week', 'month'])], 'status' => ['nullable', Rule::in(array_keys(DoctorAppointment::STATUSES))], 'search' => ['nullable', 'string', 'max:100'], 'payment_status' => ['nullable', Rule::in(['paid', 'partial', 'unpaid'])], 'arrival' => ['nullable', Rule::in(['arrived', 'not_arrived'])], 'weekday' => ['nullable', 'integer', 'between:0,6'], 'categories' => ['nullable', 'array'], 'categories.*' => [Rule::in(['available', 'limited', 'partial', 'off'])]]);
+        $doctor->unreadNotifications()
+            ->where('type', FacilityAppointmentChanged::class)
+            ->update(['read_at' => now()]);
+        $date = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'view' => ['nullable', Rule::in(['day', 'list', 'week', 'month'])],
+            'status' => ['nullable', Rule::in(array_keys(DoctorAppointment::STATUSES))],
+            'search' => ['nullable', 'string', 'max:100'],
+            'payment_status' => ['nullable', Rule::in(['paid', 'partial', 'unpaid'])],
+            'arrival' => ['nullable', Rule::in(['arrived', 'not_arrived'])],
+            'weekday' => ['nullable', 'integer', 'between:0,6'],
+            'membership' => [
+                'nullable',
+                'integer',
+                Rule::exists('doctor_facilities', 'id')->where(fn (QueryBuilder $query): QueryBuilder => $query
+                    ->where('doctor_id', $doctor->id)
+                    ->where('membership_status', DoctorFacility::STATUS_ACTIVE)),
+            ],
+            'categories' => ['nullable', 'array'],
+            'categories.*' => [Rule::in(['available', 'limited', 'partial', 'off'])],
+        ]);
+        $membershipId = isset($date['membership']) ? (int) $date['membership'] : null;
+        $appointmentLocations = $doctor->facilityMemberships()
+            ->where('membership_status', DoctorFacility::STATUS_ACTIVE)
+            ->whereHas('facility', fn (Builder $query): Builder => $query->where('is_active', true))
+            ->with('facility')
+            ->get()
+            ->sortBy(fn (DoctorFacility $membership): string => $membership->facility->name)
+            ->values();
         $day = CarbonImmutable::parse($date['date'] ?? CarbonImmutable::today(config('thera.schedule_timezone'))->toDateString(), config('thera.schedule_timezone'));
         $mode = $date['view'] ?? 'month';
         $mode = $mode === 'day' ? 'list' : $mode;
@@ -45,7 +75,11 @@ class DoctorAppointmentController extends Controller
         $end = match ($mode) {
             'week' => $start->addWeek(), 'month' => $start->addMonth(), default => $start->addDay()
         };
-        $query = DoctorAppointment::query()->whereBelongsTo($doctor)->where('starts_at', '>=', $start->utc())->where('starts_at', '<', $end->utc());
+        $query = DoctorAppointment::query()
+            ->whereBelongsTo($doctor)
+            ->where('starts_at', '>=', $start->utc())
+            ->where('starts_at', '<', $end->utc())
+            ->when($membershipId, fn (Builder $query): Builder => $query->where('doctor_facility_id', $membershipId));
         $summary = ['total' => (clone $query)->count(), 'confirmed' => (clone $query)->where('status', 'confirmed')->count(), 'arrived' => (clone $query)->whereNotNull('arrived_at')->count(), 'cancelled' => (clone $query)->where('status', 'cancelled')->count()];
         $present = (clone $query)->where('status', 'confirmed')->whereNotNull('arrived_at')->with(['doctor', 'queueEntry', 'visit'])->withSum('payments as paid_minor', 'amount_minor')->get();
         $summary['ready'] = $present->filter(fn ($item) => $item->queueState() === 'ready')->count();
@@ -74,22 +108,24 @@ class DoctorAppointmentController extends Controller
             }
         }
 
-        $monthOverview = $mode === 'month' ? $this->monthOverview($doctor, $day) : null;
+        $monthOverview = $mode === 'month' ? $this->monthOverview($doctor, $day, $membershipId) : null;
         $selectedCollection = $this->selectedCollection($request);
 
-        return view('doctor.appointments.index', compact('appointments', 'doctor', 'day', 'mode', 'summary', 'calendarDays', 'monthOverview', 'selectedCollection'));
+        return view('doctor.appointments.index', compact('appointments', 'doctor', 'day', 'mode', 'summary', 'calendarDays', 'monthOverview', 'selectedCollection', 'appointmentLocations', 'membershipId'));
     }
 
     /** @return array<string, mixed> */
-    private function monthOverview(Doctor $doctor, CarbonImmutable $day): array
+    private function monthOverview(Doctor $doctor, CarbonImmutable $day, ?int $membershipId = null): array
     {
         $start = $day->startOfMonth();
         $end = $start->addMonth();
         $today = CarbonImmutable::today(config('thera.schedule_timezone'));
         $records = DoctorAppointment::query()->whereBelongsTo($doctor)->where('starts_at', '>=', $start->utc())->where('starts_at', '<', $end->utc())
+            ->when($membershipId, fn (Builder $query): Builder => $query->where('doctor_facility_id', $membershipId))
             ->get(['doctor_facility_id', 'starts_at', 'status'])->groupBy(fn ($appointment) => $appointment->starts_at->setTimezone(config('thera.schedule_timezone'))->toDateString());
         $memberships = $doctor->facilityMemberships()->where('membership_status', DoctorFacility::STATUS_ACTIVE)
             ->whereHas('facility', fn ($query) => $query->where('is_active', true)->where('bookings_enabled', true))
+            ->when($membershipId, fn (Builder $query): Builder => $query->whereKey($membershipId))
             ->with(['schedule.exceptions', 'services' => fn ($query) => $query->where('is_active', true)])->get();
         $days = [];
         $totalCapacity = 0;
@@ -148,7 +184,14 @@ class DoctorAppointmentController extends Controller
             }
         }
 
-        return ['days' => $days, 'count' => $records->sum(fn ($items) => $items->count()), 'todayCount' => DoctorAppointment::query()->whereBelongsTo($doctor)->where('starts_at', '>=', $today->utc())->where('starts_at', '<', $today->addDay()->utc())->count(), 'occupancy' => $totalCapacity > 0 ? (int) round(100 * $occupied / $totalCapacity) : null];
+        $todayCount = DoctorAppointment::query()
+            ->whereBelongsTo($doctor)
+            ->where('starts_at', '>=', $today->utc())
+            ->where('starts_at', '<', $today->addDay()->utc())
+            ->when($membershipId, fn (Builder $query): Builder => $query->where('doctor_facility_id', $membershipId))
+            ->count();
+
+        return ['days' => $days, 'count' => $records->sum(fn ($items) => $items->count()), 'todayCount' => $todayCount, 'occupancy' => $totalCapacity > 0 ? (int) round(100 * $occupied / $totalCapacity) : null];
     }
 
     public function create(Request $request): View
@@ -292,7 +335,7 @@ class DoctorAppointmentController extends Controller
                 ...$request->safe()->only(['notes', 'request_key']),
                 'doctor_patient_id' => $patient->id, 'patient_name' => $theraPatient?->name ?? $patient->name, 'patient_phone' => $theraPatient?->phone ?? $patient->phone,
                 ...$this->serviceSnapshot($service), 'doctor_id' => $doctor->id, 'starts_at' => $start, 'ends_at' => $start->addMinutes($service->duration_minutes),
-                'status' => 'confirmed', 'source' => 'doctor', 'revision' => 1, 'request_fingerprint' => $fingerprint,
+                'status' => 'confirmed', 'source' => DoctorAppointment::SOURCE_DOCTOR, 'revision' => 1, 'request_fingerprint' => $fingerprint,
             ]);
             $this->record($appointment, 'created');
             $patient->events()->create(['doctor_id' => $doctor->id, 'doctor_appointment_id' => $appointment->id, 'action' => $newPatient ? 'created_with_booking' : 'appointment_added', 'snapshot' => ['appointment_id' => $appointment->id]]);

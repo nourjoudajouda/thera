@@ -414,6 +414,60 @@ class DoctorAppointmentControllerTest extends TestCase
             ->assertOk()->assertViewHas('appointments', fn ($items) => $items->isEmpty());
     }
 
+    public function test_appointment_location_filter_separates_the_private_clinic_from_medical_centers(): void
+    {
+        $doctor = Doctor::factory()->create();
+        $clinicMembership = DoctorFacility::factory()
+            ->for($doctor)
+            ->for(Facility::factory()->create(['name' => 'عيادة الطبيب', 'type' => 'clinic']))
+            ->create();
+        $centerMembership = DoctorFacility::factory()
+            ->for($doctor)
+            ->for(Facility::factory()->create(['name' => 'مركز الشفاء', 'type' => 'medical_center']))
+            ->create();
+        $day = CarbonImmutable::tomorrow(config('thera.schedule_timezone'));
+        DoctorAppointment::factory()->create(['doctor_facility_id' => $clinicMembership->id, 'patient_name' => 'مريض العيادة', 'starts_at' => $day->setTime(9, 0)->utc(), 'ends_at' => $day->setTime(9, 30)->utc()]);
+        $centerAppointment = DoctorAppointment::factory()->create(['doctor_facility_id' => $centerMembership->id, 'patient_name' => 'مريض المركز', 'starts_at' => $day->setTime(10, 0)->utc(), 'ends_at' => $day->setTime(10, 30)->utc()]);
+        $this->actingAs($doctor, 'doctor');
+
+        $response = $this->get(route('doctor.appointments.index', ['view' => 'list', 'date' => $day->toDateString(), 'membership' => $centerMembership->id]));
+
+        $response->assertOk()
+            ->assertSee('جهة الموعد')
+            ->assertSee('عيادتي · عيادة الطبيب')
+            ->assertSee('المركز · مركز الشفاء')
+            ->assertSee($centerAppointment->patient_name)
+            ->assertDontSee('مريض العيادة')
+            ->assertViewHas('appointments', fn ($appointments): bool => $appointments->pluck('id')->all() === [$centerAppointment->id]);
+    }
+
+    public function test_month_overview_respects_the_selected_appointment_location(): void
+    {
+        $doctor = Doctor::factory()->create();
+        $clinicMembership = DoctorFacility::factory()->for($doctor)->for(Facility::factory()->create(['type' => 'clinic']))->create();
+        $centerMembership = DoctorFacility::factory()->for($doctor)->for(Facility::factory()->create(['type' => 'medical_center']))->create();
+        $day = CarbonImmutable::tomorrow(config('thera.schedule_timezone'));
+        DoctorAppointment::factory()->create(['doctor_facility_id' => $clinicMembership->id, 'starts_at' => $day->setTime(9, 0)->utc(), 'ends_at' => $day->setTime(9, 30)->utc()]);
+        DoctorAppointment::factory()->create(['doctor_facility_id' => $centerMembership->id, 'starts_at' => $day->setTime(10, 0)->utc(), 'ends_at' => $day->setTime(10, 30)->utc()]);
+        $this->actingAs($doctor, 'doctor');
+
+        $response = $this->get(route('doctor.appointments.index', ['view' => 'month', 'date' => $day->toDateString(), 'membership' => $clinicMembership->id]));
+
+        $response->assertOk();
+        $this->assertSame(1, $response->viewData('monthOverview')['count']);
+    }
+
+    public function test_appointment_location_filter_rejects_another_doctors_membership(): void
+    {
+        $doctor = Doctor::factory()->create();
+        $foreignMembership = DoctorFacility::factory()->create();
+        $this->actingAs($doctor, 'doctor');
+
+        $response = $this->getJson(route('doctor.appointments.index', ['view' => 'list', 'membership' => $foreignMembership->id]));
+
+        $response->assertUnprocessable()->assertJsonValidationErrors('membership');
+    }
+
     private function readyService(): DoctorService
     {
         $this->travelTo($this->instant('08:00'));

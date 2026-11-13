@@ -19,7 +19,44 @@
         <div><nav aria-label="مسار الصفحة">الإدارة <span class="material-symbols-outlined">chevron_left</span> <span class="current" data-i18n="الدوام والجدول">الدوام والجدول</span></nav><h1  data-i18n="الدوام والجدول">الدوام والجدول</h1><p >حدد أيام العمل والفترات والاستراحات والاستثناءات وسعة حجوزات THERA.</p></div>
         <div class="d-flex flex-wrap gap-2"><button class="btn btn-light border" type="button" data-schedule-add-exception @disabled(!$canEdit || !$schedule)><span class="material-symbols-outlined" aria-hidden="true">event_busy</span>إضافة استثناء</button><button id="schedule-save-button" type="submit" form="schedule-form" class="btn btn-primary px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2" @disabled(!$canEdit)><span class="material-symbols-outlined fs-5">save</span>حفظ الجدول</button></div>
     </div>
-    <section class="service-card template-membership"><form class="row g-3 align-items-center" method="GET" action="{{ route('doctor.practice.schedule') }}" id="membership-switch-form"><div class="col-12 col-md-8 d-flex gap-3 align-items-center"><div class="metric-icon"><span class="material-symbols-outlined">apartment</span></div><div><p class="text-secondary small mb-1">المنشأة المرتبطة بالجدول</p><p class="fw-bold small mb-0">لكل منشأة جدول وخدمات وسعة مستقلة.</p></div></div><div class="col-12 col-md-4"><label for="schedule-membership" class="visually-hidden" data-i18n="المنشأة">المنشأة</label><select id="schedule-membership" class="form-select" name="membership" data-schedule-select><option value="">اختر المنشأة</option>@foreach($memberships as $item)<option value="{{ $item->id }}" @selected($membership?->id===$item->id)>{{ $item->facility->name }}@if($item->membership_status!=='active') — عضوية غير نشطة@endif</option>@endforeach</select></div></form></section>
+    <section class="service-card combined-schedule" aria-labelledby="combined-schedule-title">
+        <div class="combined-schedule-header">
+            <div class="d-flex align-items-start gap-3">
+                <span class="metric-icon"><span class="material-symbols-outlined" aria-hidden="true">calendar_view_week</span></span>
+                <div><h2 id="combined-schedule-title">دوامي في جميع الجهات</h2><p>عرض موحّد لدوام العيادة والمراكز المرتبطة بحسابك. اضغط على أي فترة للانتقال إلى جدول جهتها وتعديله.</p></div>
+            </div>
+            <span class="combined-schedule-count"><span class="font-num">{{ $activeMemberships->count() }}</span> جهات نشطة</span>
+        </div>
+        <div class="combined-schedule-body">
+            <div class="combined-schedule-legend" aria-label="الجهات المرتبطة">
+                @forelse($activeMemberships as $item)
+                    <span @class(['combined-facility-key', 'is-clinic' => $item->facility->type === 'clinic', 'is-paused' => !$item->schedule?->is_active])><span class="material-symbols-outlined" aria-hidden="true">{{ $item->facility->type === 'clinic' ? 'home_health' : 'domain' }}</span>{{ $item->facility->name }}@if(!$item->schedule?->is_active)<small>متوقف</small>@endif</span>
+                @empty
+                    <span class="text-secondary small">لا توجد عضويات نشطة لعرض دوامها.</span>
+                @endforelse
+            </div>
+            <div class="combined-week-list">
+                @foreach($combinedWeek as $day)
+                    <article class="combined-day-row">
+                        <div class="combined-day-name"><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span><strong>{{ $day['day'] }}</strong></div>
+                        <div class="combined-day-periods">
+                            @forelse($day['entries'] as $entry)
+                                <a href="{{ route('doctor.practice.schedule', ['membership' => $entry['membership_id']]) }}" @class(['combined-period', 'is-clinic' => $entry['facility_type'] === 'clinic', 'is-paused' => !$entry['is_active']]) title="تعديل جدول {{ $entry['facility_name'] }}">
+                                    <span class="combined-period-facility"><span class="material-symbols-outlined" aria-hidden="true">{{ $entry['facility_type'] === 'clinic' ? 'home_health' : 'domain' }}</span>{{ $entry['facility_name'] }}</span>
+                                    <bdi class="combined-period-time font-num" dir="ltr">{{ $entry['start'] }} – {{ $entry['end'] }}</bdi>
+                                    @if($entry['breaks'])<span class="combined-period-breaks"><span class="material-symbols-outlined" aria-hidden="true">coffee</span>{{ $entry['breaks'] }}</span>@endif
+                                    @if(!$entry['is_active'])<span class="combined-period-paused">متوقف</span>@endif
+                                </a>
+                            @empty
+                                <span class="combined-day-off">لا يوجد دوام</span>
+                            @endforelse
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+        </div>
+    </section>
+    <section class="service-card template-membership"><form class="row g-3 align-items-center" method="GET" action="{{ route('doctor.practice.schedule') }}" id="membership-switch-form"><div class="col-12 col-md-8 d-flex gap-3 align-items-center"><div class="metric-icon"><span class="material-symbols-outlined">edit_calendar</span></div><div><p class="text-secondary small mb-1">الجدول الذي تعدّله الآن</p><p class="fw-bold small mb-0">لكل منشأة جدول وخدمات وسعة مستقلة؛ اختر الجهة قبل التعديل.</p></div></div><div class="col-12 col-md-4"><label for="schedule-membership" class="visually-hidden" data-i18n="المنشأة">المنشأة</label><select id="schedule-membership" class="form-select" name="membership" data-schedule-select><option value="">اختر المنشأة</option>@foreach($memberships as $item)<option value="{{ $item->id }}" @selected($membership?->id===$item->id)>{{ $item->facility->name }}@if($item->membership_status!=='active') — عضوية غير نشطة@endif</option>@endforeach</select></div></form></section>
     @if(!$membership)<div class="alert alert-info rounded-4">لا توجد منشأة مرتبطة بحسابك. <a href="{{ route('doctor.account.professional-profile',['tab'=>'facilities']) }}">أضف منشأة أو أرسل طلب انضمام</a> أولًا.</div>
     @elseif(!$canEdit)<div class="alert alert-warning rounded-4">الجدول للعرض فقط: إعداد الدوام يتطلب عضوية معتمدة ومنشأة نشطة.</div>@endif
     @if($membership && $services->isEmpty())<div class="alert alert-info rounded-4">أضف خدمات هذه المنشأة قبل إنشاء فترات الدوام. <a href="{{ route('doctor.practice.services') }}">إدارة الخدمات والأسعار</a></div>@endif
@@ -48,8 +85,6 @@
 <template id="schedule-editor-template"><section class="schedule-period-editor"><div class="d-flex justify-content-between align-items-center mb-3"><span class="fw-bold small">تفاصيل الفترة</span><button class="btn btn-outline-danger btn-sm" type="button" data-remove-special>حذف الفترة</button></div><div class="row g-3 mb-3"><div class="col-6"><label class="form-label" data-start-label>بداية الدوام</label><input type="time" class="form-control schedule-time" data-start></div><div class="col-6"><label class="form-label" data-end-label>نهاية الدوام</label><input type="time" class="form-control schedule-time" data-end></div><div class="col-12"><label class="form-label" data-services-label>الخدمات المتاحة في الفترة</label><select class="form-select" multiple data-period-services>@foreach($services as $service)<option value="{{ $service->id }}">{{ $service->name }} — {{ $service->duration_minutes }} دقيقة@if(!$service->is_active) (متوقفة)@endif</option>@endforeach</select><div class="form-text">الخدمة المتوقفة لا تظهر في معاينة الحجز حتى تفعيلها.</div></div></div><div class="d-flex align-items-center justify-content-between gap-2"><span class="form-label mb-0">فترات الاستراحة</span><button class="btn btn-light border btn-sm" type="button" data-add-break>إضافة استراحة</button></div><div data-break-list></div></section></template>
 @include('doctor.partials.route-map')
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="{{ asset('js/doctor.js') }}" defer></script>
 <script type="application/json" id="practice-page-state">{!! json_encode(['days'=>App\Models\DoctorSchedule::DAYS,'periods'=>old('form_kind')==='weekly' ? old('periods',$schedule?->periods??[]) : ($schedule?->periods??[]),'exceptionPeriods'=>old('form_kind')==='exception' ? old('periods',$editingException?->periods??[]) : ($editingException?->periods??[]),'openException'=>(bool)$editingException || old('form_kind')==='exception','editingException'=>(bool)$editingException,'canEdit'=>(bool)$canEdit,'services'=>$services->map(fn($service)=>['id'=>$service->id,'name'=>$service->name,'duration'=>$service->duration_minutes,'is_active'=>$service->is_active])->values(),'membershipId'=>$membership?->id,'specialPeriods'=>$readinessSpecialPeriods,'hasSavedSchedule'=>(bool)$schedule,'hasUnsavedInput'=>old('form_kind')==='weekly','bookingPrerequisites'=>(bool)($canEdit && $doctor->verification_status==='verified' && $membership?->facility->bookings_enabled)], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script src="{{ asset('js/doctor-practice-ajax.js') }}" defer></script>

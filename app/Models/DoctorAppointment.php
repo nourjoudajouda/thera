@@ -21,6 +21,10 @@ class DoctorAppointment extends Model
 
     public const SOURCE_PATIENT_APP = 'patient_app';
 
+    public const SOURCE_DOCTOR = 'doctor';
+
+    public const SOURCE_FACILITY = 'facility';
+
     protected static function booted(): void
     {
         static::saving(function (self $appointment): void {

@@ -30,6 +30,16 @@ class Specialty extends Model
         return $this->hasMany(DoctorSpecialty::class);
     }
 
+    public function facilityAssignments(): HasMany
+    {
+        return $this->hasMany(FacilitySpecialty::class);
+    }
+
+    public function facilityServices(): HasMany
+    {
+        return $this->hasMany(FacilityService::class);
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {

@@ -28,11 +28,13 @@ class DoctorHandoverSeeder extends Seeder
     public const PROTECTED_PATIENT_TABLES = ['personal_access_tokens', 'patient_payment_attempts', 'patient_delegations', 'patient_doctor_consents', 'patient_access_events', 'patient_notifications', 'patient_devices', 'patient_reminders', 'patient_favorites', 'patient_reviews'];
 
     public const TABLES = [
+        'notifications', 'facility_doctor_invitations',
         'patient_directory_events', ...ResetDoctorJourneySeeder::TABLES,
         'patients', 'doctor_schedule_exceptions', 'doctor_schedules',
+        'doctor_facility_staff_authorization_events', 'doctor_facility_staff_authorizations',
         'doctor_services', 'doctor_facilities', 'facility_proposals', 'doctor_verification_requests',
         'doctor_credentials', 'doctor_achievements', 'doctor_specialties', 'doctor_stamps',
-        'doctor_setting_events', 'medications', 'specialties', 'facilities', 'admins', 'users',
+        'doctor_setting_events', 'medications', 'specialties', 'users',
         'doctor_password_reset_tokens', 'password_reset_tokens', 'sessions', 'jobs', 'failed_jobs',
         'job_batches', 'cache_locks', 'cache',
     ];
@@ -51,12 +53,26 @@ class DoctorHandoverSeeder extends Seeder
         $doctor = Doctor::where('email', 'doctor@thera.test')->where('verification_status', 'verified')->firstOrFail();
         $schema = DB::connection()->getDriverName() === 'sqlite' ? 'main' : DB::connection()->getDatabaseName();
         $tables = Schema::getTableListing($schema, false);
-        $expected = [...self::TABLES, ...self::PROTECTED_PATIENT_TABLES, 'doctors', 'migrations'];
+        $expected = [
+            ...self::TABLES,
+            ...self::PROTECTED_PATIENT_TABLES,
+            'facilities',
+            'facility_users',
+            'facility_user_events',
+            'facility_specialties',
+            'facility_services',
+            'facility_verification_requests',
+            'doctors',
+            'admins',
+            'migrations',
+        ];
         if (array_diff($tables, $expected) || array_diff($expected, $tables)) {
             throw new RuntimeException('Unexpected schema; review the exact reset table allowlist before deleting anything.');
         }
         $this->command?->table(['Table', 'Rows to replace'], collect(self::TABLES)->map(fn (string $table): array => [$table, DB::table($table)->count()])->all());
         $this->command?->info('Keep verified doctor '.$doctor->email.'; future dates '.$today->addDay()->toDateString().' through '.$today->addDays(14)->toDateString());
+        $this->command?->info('Existing administrator accounts and credentials are preserved unchanged.');
+        $this->command?->info('Existing medical-center accounts and their facilities are preserved unchanged.');
         if (! $apply) {
             return;
         }
@@ -71,6 +87,10 @@ class DoctorHandoverSeeder extends Seeder
         DB::transaction(function () use ($doctor, $tables, $today): void {
             $doctor = Doctor::lockForUpdate()->findOrFail($doctor->id);
             $identity = $doctor->only(['id', 'email', 'phone', 'password', 'remember_token', 'verification_status']);
+            $adminAccounts = DB::table('admins')->orderBy('id')->lockForUpdate()->get()->toJson();
+            $facilityAccounts = DB::table('facility_users')->orderBy('id')->lockForUpdate()->get()->toJson();
+            $protectedFacilityIds = DB::table('facility_users')->pluck('facility_id')->unique()->values()->all();
+            $protectedFacilities = DB::table('facilities')->whereIn('id', $protectedFacilityIds)->orderBy('id')->lockForUpdate()->get()->toJson();
             $backup = [];
             foreach ($tables as $table) {
                 $backup[$table] = DB::table($table)->lockForUpdate()->get()->all();
@@ -88,6 +108,10 @@ class DoctorHandoverSeeder extends Seeder
             foreach (self::TABLES as $table) {
                 DB::table($table)->delete();
             }
+            Facility::query()->when(
+                $protectedFacilityIds,
+                fn ($query) => $query->whereNotIn('id', $protectedFacilityIds),
+            )->delete();
             Doctor::whereKeyNot($doctor->id)->delete();
             $doctor->forceFill(['name' => 'د. أحمد خليل', 'languages' => ['العربية', 'الإنجليزية'],
                 'professional_title' => 'أخصائي طب الأسرة', 'years_experience' => 12,
@@ -110,6 +134,13 @@ class DoctorHandoverSeeder extends Seeder
             }
             if ($identity !== $doctor->fresh()->only(array_keys($identity)) || Doctor::count() !== 1) {
                 throw new RuntimeException('Preserved login identity changed; reset rolled back.');
+            }
+            if ($adminAccounts !== DB::table('admins')->orderBy('id')->get()->toJson()) {
+                throw new RuntimeException('Administrator accounts changed; reset rolled back.');
+            }
+            if ($facilityAccounts !== DB::table('facility_users')->orderBy('id')->get()->toJson()
+                || $protectedFacilities !== DB::table('facilities')->whereIn('id', $protectedFacilityIds)->orderBy('id')->get()->toJson()) {
+                throw new RuntimeException('Medical-center accounts changed; reset rolled back.');
             }
             $this->command?->info('Handover ready: '.DoctorAppointment::count().' appointments, '.DoctorPatient::count().' patient files. No messages were sent.');
         });

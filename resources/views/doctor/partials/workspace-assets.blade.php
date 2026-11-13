@@ -1,6 +1,5 @@
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&family=Inter:wght@400;500;600&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
 @include('doctor.partials.assets', ['useFormPlugin' => false])
 <link rel="stylesheet" href="{{ asset('css/thera-filters.css') }}">
 <link rel="stylesheet" href="{{ asset('css/doctor-template.css') }}">

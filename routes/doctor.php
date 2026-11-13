@@ -3,6 +3,7 @@
 use App\Http\Controllers\Doctor\Account\DoctorAchievementController;
 use App\Http\Controllers\Doctor\Account\DoctorCredentialController;
 use App\Http\Controllers\Doctor\Account\DoctorFacilityController;
+use App\Http\Controllers\Doctor\Account\DoctorFacilityInvitationController;
 use App\Http\Controllers\Doctor\Account\DoctorFacilityProposalController;
 use App\Http\Controllers\Doctor\Account\DoctorSettingsController;
 use App\Http\Controllers\Doctor\Account\DoctorSpecialtyController;
@@ -58,6 +59,14 @@ Route::prefix('doctor')->name('doctor.')->group(function (): void {
         Route::get('/', DoctorDashboardController::class)->name('dashboard');
 
         Route::prefix('account')->name('account.')->group(function (): void {
+            Route::get('facility-invitations', [DoctorFacilityInvitationController::class, 'index'])
+                ->name('facility-invitations.index');
+            Route::patch('facility-invitations/{facilityDoctorInvitation}/accept', [DoctorFacilityInvitationController::class, 'accept'])
+                ->middleware('throttle:20,1')
+                ->name('facility-invitations.accept');
+            Route::patch('facility-invitations/{facilityDoctorInvitation}/reject', [DoctorFacilityInvitationController::class, 'reject'])
+                ->middleware('throttle:20,1')
+                ->name('facility-invitations.reject');
             Route::get('verification', [VerificationController::class, 'show'])->name('verification');
             Route::post('verification/documents', [VerificationController::class, 'storeDocument'])
                 ->middleware('throttle:10,1')

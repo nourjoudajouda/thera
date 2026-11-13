@@ -1,0 +1,156 @@
+:root {
+    --thera-select-primary: #0495f6;
+    --thera-select-border: #c8d8eb;
+    --thera-select-text: #334155;
+    --thera-select-muted: #94a3b8;
+}
+
+.select2-container {
+    width: 100% !important;
+    max-width: 100%;
+    direction: rtl;
+    font-family: 'Tajawal', sans-serif;
+}
+
+.select2-container--default .select2-selection--single,
+.select2-container--default .select2-selection--multiple {
+    min-height: 44px;
+    border: 1px solid var(--thera-select-border);
+    border-radius: 12px;
+    background: #ffffff;
+    color: var(--thera-select-text);
+    box-shadow: none;
+}
+
+.select2-container--default .select2-selection--single {
+    display: flex;
+    align-items: center;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    width: 100%;
+    padding: 0 12px 0 38px;
+    color: var(--thera-select-text);
+    font-size: 13px;
+    line-height: 42px;
+    text-align: right;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__placeholder {
+    color: var(--thera-select-muted);
+}
+
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+    inset: 1px auto auto 9px;
+    width: 26px;
+    height: 40px;
+}
+
+.select2-container--default .select2-selection--multiple {
+    display: flex;
+    align-items: center;
+    padding: 4px 8px;
+}
+
+.select2-container--default .select2-selection--multiple .select2-selection__rendered {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+}
+
+.select2-container--default .select2-selection--multiple .select2-selection__choice {
+    margin: 0;
+    border-color: #bfdbfe;
+    border-radius: 7px;
+    background: #eff6ff;
+    color: #334155;
+    font-size: 11px;
+}
+
+.select2-container--default.select2-container--focus .select2-selection--single,
+.select2-container--default.select2-container--focus .select2-selection--multiple,
+.select2-container--default.select2-container--open .select2-selection--single,
+.select2-container--default.select2-container--open .select2-selection--multiple {
+    border-color: var(--thera-select-primary);
+    box-shadow: 0 0 0 3px rgb(4 149 246 / 10%);
+}
+
+.select2-container--default.select2-container--disabled .select2-selection--single,
+.select2-container--default.select2-container--disabled .select2-selection--multiple {
+    border-color: #e2e8f0;
+    background: #f1f5f9;
+    color: var(--thera-select-muted);
+    cursor: not-allowed;
+}
+
+select.is-invalid + .select2-container .select2-selection--single,
+select.is-invalid + .select2-container .select2-selection--multiple {
+    border-color: #ef4444;
+}
+
+.select2-dropdown {
+    overflow: hidden;
+    border: 1px solid var(--thera-select-border);
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 14px 34px rgb(15 23 42 / 14%);
+    direction: rtl;
+    z-index: 1100;
+}
+
+.select2-search--dropdown {
+    padding: 9px;
+}
+
+.select2-search--dropdown .select2-search__field,
+.select2-container .select2-search--inline .select2-search__field {
+    border: 1px solid var(--thera-select-border) !important;
+    border-radius: 9px;
+    padding: 8px 10px !important;
+    color: var(--thera-select-text);
+    outline: none;
+    font-family: inherit;
+    font-size: 12px;
+    text-align: right;
+}
+
+.select2-search--dropdown .select2-search__field:focus {
+    border-color: var(--thera-select-primary) !important;
+    box-shadow: 0 0 0 3px rgb(4 149 246 / 9%);
+}
+
+.select2-results__options {
+    padding: 4px;
+}
+
+.select2-results__option {
+    border-radius: 8px;
+    padding: 9px 10px;
+    color: #475569;
+    font-size: 12px;
+    text-align: right;
+}
+
+.select2-container--default .select2-results__option--selected {
+    background: #eff6ff;
+    color: #0369a1;
+    font-weight: 700;
+}
+
+.select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
+    background: var(--thera-select-primary);
+    color: #ffffff;
+}
+
+.select2-results__message {
+    color: var(--thera-select-muted);
+    text-align: center;
+}
+
+@media (max-width: 640px) {
+    .select2-dropdown {
+        font-size: 13px;
+    }
+}

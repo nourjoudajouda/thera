@@ -71,8 +71,6 @@
 
 @include('doctor.partials.route-map')
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="{{ asset('js/doctor.js') }}" defer></script>
 <script type="application/json" id="practice-page-state">{!! json_encode(['verified'=>$doctor->verification_status==='verified','openDrawer'=>(bool)$editingService || session()->hasOldInput('name'),'hasEditingService'=>(bool)$editingService], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script src="{{ asset('js/doctor-practice-ajax.js') }}" defer></script>

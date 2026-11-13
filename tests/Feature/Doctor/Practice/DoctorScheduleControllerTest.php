@@ -45,6 +45,37 @@ class DoctorScheduleControllerTest extends TestCase
             ->assertSee('bootstrap@5.3.3', false)->assertSee('schedule-mobile-list', false)->assertSee('select2@4.1.0', false);
     }
 
+    public function test_doctor_sees_a_combined_weekly_overview_for_every_active_facility(): void
+    {
+        $clinicMembership = $this->membership();
+        $clinicMembership->facility->update(['name' => 'عيادتي الخاصة', 'type' => 'clinic']);
+        $centerMembership = $this->membership($clinicMembership->doctor);
+        $centerMembership->facility->update(['name' => 'مركز ثيرا الطبي', 'type' => 'medical_center']);
+        $inactiveMembership = $this->membership($clinicMembership->doctor);
+        $inactiveMembership->update(['membership_status' => DoctorFacility::STATUS_SUSPENDED]);
+
+        $clinicService = $this->service($clinicMembership);
+        $centerService = $this->service($centerMembership);
+        DoctorSchedule::factory()->for($clinicMembership)->create([
+            'periods' => [$this->period($clinicService, ['weekday' => 0, 'start' => '09:00', 'end' => '12:00'])],
+        ]);
+        DoctorSchedule::factory()->for($centerMembership)->create([
+            'periods' => [$this->period($centerService, ['weekday' => 2, 'start' => '14:00', 'end' => '18:00', 'breaks' => []])],
+        ]);
+
+        $response = $this->actingAs($clinicMembership->doctor, 'doctor')->get(route('doctor.practice.schedule'));
+
+        $response->assertOk()
+            ->assertSee('دوامي في جميع الجهات')
+            ->assertSee('عيادتي الخاصة')
+            ->assertSee('مركز ثيرا الطبي')
+            ->assertSee('09:00 – 12:00')
+            ->assertSee('14:00 – 18:00')
+            ->assertViewHas('activeMemberships', fn ($memberships) => $memberships->pluck('id')->all() === [$clinicMembership->id, $centerMembership->id])
+            ->assertViewHas('combinedWeek', fn ($week) => $week[0]['entries'][0]['facility_name'] === 'عيادتي الخاصة'
+                && $week[2]['entries'][0]['facility_name'] === 'مركز ثيرا الطبي');
+    }
+
     public function test_periods_json_payload_is_validated_and_extra_fields_are_not_mass_assigned(): void
     {
         $membership = $this->membership();

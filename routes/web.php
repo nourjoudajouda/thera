@@ -7,4 +7,5 @@ Route::get('/', function () {
 });
 
 require __DIR__.'/doctor.php';
+require __DIR__.'/facility.php';
 require __DIR__.'/admin.php';

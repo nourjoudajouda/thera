@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DoctorAchievement;
 use App\Models\DoctorCredential;
 use App\Models\DoctorVerificationRequest;
+use App\Models\FacilityVerificationRequest;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -39,5 +40,20 @@ class ApprovalDocumentController extends Controller
         abort_unless(is_array($document) && Storage::disk('local')->exists($document['path']), 404);
 
         return Storage::disk('local')->download($document['path'], $document['original_name']);
+    }
+
+    public function facilityVerification(FacilityVerificationRequest $facilityVerificationRequest, string $documentType): StreamedResponse
+    {
+        abort_if($facilityVerificationRequest->status === FacilityVerificationRequest::STATUS_DRAFT, 404);
+        abort_unless(array_key_exists($documentType, FacilityVerificationRequest::documentLabels()), 404);
+
+        $document = $facilityVerificationRequest->documents[$documentType] ?? null;
+        abort_unless(is_array($document) && Storage::disk('local')->exists($document['path']), 404);
+
+        return Storage::disk('local')->download($document['path'], $document['original_name'], [
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }
