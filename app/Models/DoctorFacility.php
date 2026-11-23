@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\DoctorFacilityFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['doctor_id', 'facility_id', 'specialty_id', 'role', 'membership_status', 'rejection_reason', 'is_public'])]
+#[Fillable(['doctor_id', 'facility_id', 'specialty_id', 'role', 'membership_status', 'rejection_reason', 'termination_effective_on', 'termination_reason', 'termination_scheduled_at', 'terminated_at', 'terminated_by_id', 'is_public'])]
 class DoctorFacility extends Model
 {
     /** @use HasFactory<DoctorFacilityFactory> */
@@ -24,6 +25,8 @@ class DoctorFacility extends Model
 
     public const STATUS_SUSPENDED = 'suspended';
 
+    public const STATUS_ENDED = 'ended';
+
     public function doctor(): BelongsTo
     {
         return $this->belongsTo(Doctor::class);
@@ -32,6 +35,11 @@ class DoctorFacility extends Model
     public function services(): HasMany
     {
         return $this->hasMany(DoctorService::class);
+    }
+
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(DoctorAppointment::class);
     }
 
     public function staffAuthorizations(): HasMany
@@ -54,9 +62,39 @@ class DoctorFacility extends Model
         return $this->belongsTo(Specialty::class);
     }
 
+    public function terminatedBy(): BelongsTo
+    {
+        return $this->belongsTo(FacilityUser::class, 'terminated_by_id');
+    }
+
+    public function hasScheduledTermination(): bool
+    {
+        return $this->termination_effective_on !== null && $this->terminated_at === null;
+    }
+
+    public function acceptsBookingsOn(\DateTimeInterface|string $date): bool
+    {
+        if ($this->membership_status !== self::STATUS_ACTIVE) {
+            return false;
+        }
+
+        if (! $this->termination_effective_on) {
+            return true;
+        }
+
+        $bookingDate = CarbonImmutable::parse($date, config('thera.schedule_timezone'))->toDateString();
+
+        return $bookingDate < $this->termination_effective_on->toDateString();
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['is_public' => 'boolean'];
+        return [
+            'termination_effective_on' => 'immutable_date',
+            'termination_scheduled_at' => 'immutable_datetime',
+            'terminated_at' => 'immutable_datetime',
+            'is_public' => 'boolean',
+        ];
     }
 }

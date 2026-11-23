@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\DoctorAppointment;
-use App\Models\DoctorPatient;
 use App\Models\DoctorSchedule;
 use App\Models\DoctorService;
 use App\Models\Patient;
@@ -26,6 +25,7 @@ class DoctorTheraPatientRegistrationTest extends TestCase
     public function test_registration_creates_linked_account_with_hashed_password_and_one_encrypted_welcome_job_even_on_retry(): void
     {
         $service = $this->readyService();
+        config(['patient.app_url' => 'https://app.thera.test/download']);
         Queue::fake();
         $data = $this->payload($service);
         $data['patient_email'] = '  HIBA@EXAMPLE.TEST  ';
@@ -58,6 +58,7 @@ class DoctorTheraPatientRegistrationTest extends TestCase
             $this->assertSame('smtp', $message->mailer);
             $this->assertStringContainsString('hiba@example.test', $message->render());
             $this->assertStringContainsString($patient->reference(), $message->render());
+            $this->assertStringContainsString('https://app.thera.test/download', $message->render());
 
             return $notification instanceof PatientAccountCreated && $job->notifiables->sole()->is($user);
         });
@@ -99,17 +100,18 @@ class DoctorTheraPatientRegistrationTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_local_patient_creation_stays_local_and_ignores_network_fields(): void
+    public function test_local_only_patient_creation_is_rejected_so_new_patients_always_get_a_thera_account(): void
     {
         $service = $this->readyService();
         Queue::fake();
         $data = $this->payload($service);
         $data['patient_mode'] = 'new';
 
-        $this->postJson(route('doctor.appointments.store'), $data)->assertOk();
+        $this->postJson(route('doctor.appointments.store'), $data)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('patient_mode');
 
-        $this->assertDatabaseCount('doctor_patients', 1);
-        $this->assertNull(DoctorPatient::sole()->patient_id);
+        $this->assertDatabaseCount('doctor_patients', 0);
         $this->assertDatabaseCount('users', 0);
         $this->assertDatabaseCount('patients', 0);
         Queue::assertNothingPushed();

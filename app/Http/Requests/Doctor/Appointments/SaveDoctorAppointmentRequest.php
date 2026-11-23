@@ -14,7 +14,7 @@ class SaveDoctorAppointmentRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if (! $this->has('patient_mode')) {
-            $this->merge(['patient_mode' => 'new']);
+            $this->merge(['patient_mode' => 'new_thera']);
         }
         if ($this->input('patient_mode') === 'new_thera' && is_string($this->input('patient_email'))) {
             $this->merge(['patient_email' => mb_strtolower(trim($this->input('patient_email')))]);
@@ -56,7 +56,7 @@ class SaveDoctorAppointmentRequest extends FormRequest
             'doctor_service_id' => ['required', 'integer', 'min:1'],
             'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$today->toDateString(), 'before_or_equal:'.$today->addYear()->toDateString()],
             'time' => ['required', 'date_format:H:i'],
-            'patient_mode' => [$editing ? 'exclude' : 'required', Rule::in(['new', 'existing', 'thera', 'new_thera'])],
+            'patient_mode' => [$editing ? 'exclude' : 'required', Rule::in(['existing', 'thera', 'new_thera'])],
             'patient_email' => [$editing || $this->input('patient_mode') !== 'new_thera' ? 'exclude' : 'required', 'string', 'email', 'max:255'],
             'thera_patient_id' => [$editing || ! $theraPatient ? 'exclude' : 'required', 'ulid', Rule::exists('patients', 'public_id')->where('is_active', true)->where('booking_enabled', true)->whereNotNull('phone_verified_at')],
             'doctor_patient_id' => [$editing || ! $existingPatient ? 'exclude' : 'required', 'integer', Rule::exists('doctor_patients', 'id')->where('doctor_id', $this->user('doctor')->id)],

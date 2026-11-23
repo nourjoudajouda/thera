@@ -10,7 +10,12 @@ use App\Models\FacilityDoctorInvitation;
 use App\Models\FacilitySpecialty;
 use App\Models\FacilityUser;
 use App\Models\Specialty;
+use App\Notifications\UnregisteredDoctorFacilityInvitation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Notifications\SendQueuedNotifications;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class FacilityDoctorInvitationControllerTest extends TestCase
@@ -25,6 +30,7 @@ class FacilityDoctorInvitationControllerTest extends TestCase
             'name' => 'د. ليان المسجلة',
             'email' => 'registered-doctor@example.test',
         ]);
+        Queue::fake();
 
         $this->actingAs($facilityUser, 'facility')
             ->postJson(route('facility.doctor-invitations.store'), [
@@ -48,21 +54,26 @@ class FacilityDoctorInvitationControllerTest extends TestCase
             'email' => 'registered-doctor@example.test',
             'status' => FacilityDoctorInvitation::STATUS_PENDING,
         ]);
+        Queue::assertNothingPushed();
     }
 
     public function test_facility_can_invite_an_unregistered_doctor_by_email(): void
     {
         $facilityUser = FacilityUser::factory()->create();
+        $facilityUser->facility->update(['name' => 'مركز ثيرا الطبي']);
         $specialty = $this->assignSpecialty($facilityUser);
+        $specialty->update(['name_ar' => 'طب الأسرة']);
+        Queue::fake();
 
-        $this->actingAs($facilityUser, 'facility')
+        $response = $this->actingAs($facilityUser, 'facility')
             ->postJson(route('facility.doctor-invitations.store'), [
                 'name' => '  د. نور الجديدة  ',
                 'email' => '  NEW-DOCTOR@EXAMPLE.TEST ',
                 'specialty_id' => $specialty->id,
                 'role' => 'طبيب زائر',
             ])
-            ->assertOk();
+            ->assertOk()
+            ->assertJsonPath('message', 'تم إنشاء الدعوة وإرسال رابط التسجيل إلى بريد الطبيب.');
 
         $this->assertDatabaseHas('facility_doctor_invitations', [
             'facility_id' => $facilityUser->facility_id,
@@ -71,6 +82,26 @@ class FacilityDoctorInvitationControllerTest extends TestCase
             'email' => 'new-doctor@example.test',
             'role' => 'طبيب زائر',
         ]);
+        $invitation = FacilityDoctorInvitation::query()->sole();
+        Queue::assertPushed(SendQueuedNotifications::class, function (SendQueuedNotifications $job) use ($invitation, $response): bool {
+            $notification = $job->notification;
+            $this->assertInstanceOf(UnregisteredDoctorFacilityInvitation::class, $notification);
+            $this->assertTrue($job->shouldBeEncrypted);
+            $this->assertTrue($job->afterCommit);
+            $this->assertSame('doctor-invitations', $job->queue);
+            $this->assertSame('new-doctor@example.test', $job->notifiables->sole()->routeNotificationFor('mail'));
+            $mail = $notification->toMail($job->notifiables->sole());
+            $rendered = $mail->render();
+            $this->assertStringContainsString('مركز ثيرا الطبي', $rendered);
+            $this->assertStringContainsString('طب الأسرة', $rendered);
+            $this->assertStringContainsString('طبيب زائر', $rendered);
+            $this->assertTrue(URL::hasValidSignature(Request::create($mail->actionUrl)));
+            $this->assertStringContainsString('/doctor/invitations/'.$invitation->id.'/register', $mail->actionUrl);
+            $response->assertDontSee($mail->actionUrl);
+
+            return true;
+        });
+        Queue::assertPushed(SendQueuedNotifications::class, 1);
     }
 
     public function test_registered_doctor_primary_specialty_is_added_to_facility_and_used_by_invitation(): void
@@ -214,6 +245,12 @@ class FacilityDoctorInvitationControllerTest extends TestCase
             'status' => FacilityDoctorInvitation::STATUS_CANCELLED,
         ]);
         $this->assertNotNull($invitation->fresh()?->responded_at);
+        $this->assertDatabaseHas('facility_administrative_events', [
+            'facility_id' => $facilityUser->facility_id,
+            'actor_facility_user_id' => $facilityUser->id,
+            'action' => 'doctor_invitation_cancelled',
+            'subject_id' => $invitation->id,
+        ]);
     }
 
     public function test_facility_cannot_cancel_another_facility_invitation(): void
@@ -235,6 +272,36 @@ class FacilityDoctorInvitationControllerTest extends TestCase
             'id' => $invitation->id,
             'status' => FacilityDoctorInvitation::STATUS_PENDING,
         ]);
+    }
+
+    public function test_receptionist_cannot_create_or_cancel_doctor_invitations_by_direct_request(): void
+    {
+        $owner = FacilityUser::factory()->create(['role' => 'owner']);
+        $receptionist = FacilityUser::factory()->create([
+            'facility_id' => $owner->facility_id,
+            'role' => 'receptionist',
+        ]);
+        $specialty = $this->assignSpecialty($owner);
+        $invitation = FacilityDoctorInvitation::factory()->create([
+            'facility_id' => $owner->facility_id,
+            'specialty_id' => $specialty->id,
+            'status' => FacilityDoctorInvitation::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($receptionist, 'facility')
+            ->postJson(route('facility.doctor-invitations.store'), [
+                'name' => 'د. غير مخول',
+                'email' => 'unauthorized@example.test',
+                'specialty_id' => $specialty->id,
+                'role' => 'طبيب معالج',
+            ])
+            ->assertForbidden();
+
+        $this->deleteJson(route('facility.doctor-invitations.destroy', $invitation))
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('facility_doctor_invitations', ['email' => 'unauthorized@example.test']);
+        $this->assertSame(FacilityDoctorInvitation::STATUS_PENDING, $invitation->fresh()?->status);
     }
 
     private function assignSpecialty(FacilityUser $facilityUser): Specialty

@@ -17,6 +17,7 @@ class UpdateFacilityServiceRequest extends FormRequest
         $facilityService = $this->route('facilityService');
 
         return $this->user('facility') !== null
+            && $this->user('facility')->canManageFacilityServices()
             && $facilityService instanceof FacilityService
             && $facilityService->facility_id === $this->user('facility')->facility_id;
     }
@@ -50,6 +51,7 @@ class UpdateFacilityServiceRequest extends FormRequest
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:240', 'multiple_of:5'],
             'notes' => ['nullable', 'string', 'max:280'],
             'is_active' => ['required', 'boolean'],
+            'return_to' => ['nullable', Rule::in(['services'])],
         ];
     }
 
@@ -67,11 +69,11 @@ class UpdateFacilityServiceRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'specialty_id.exists' => 'اختر تخصصًا مضافًا إلى هذا المركز.',
-            'name.required' => 'أدخل اسم الخدمة.',
-            'name.unique' => 'اسم الخدمة مستخدم في المركز بالفعل.',
-            'price.required' => 'أدخل سعر الخدمة.',
-            'duration_minutes.multiple_of' => 'مدة الخدمة يجب أن تكون بمضاعفات 5 دقائق.',
+            'specialty_id.exists' => __('اختر تخصصًا مضافًا إلى هذا المركز.'),
+            'name.required' => __('أدخل اسم الخدمة.'),
+            'name.unique' => __('اسم الخدمة مستخدم في المركز بالفعل.'),
+            'price.required' => __('أدخل سعر الخدمة.'),
+            'duration_minutes.multiple_of' => __('مدة الخدمة يجب أن تكون بمضاعفات 5 دقائق.'),
         ];
     }
 }

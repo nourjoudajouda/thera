@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Validation\ValidationException;
 
-#[Fillable(['doctor_id', 'doctor_patient_id', 'doctor_facility_id', 'doctor_service_id', 'patient_name', 'patient_phone', 'service_name', 'price_minor', 'currency', 'duration_minutes', 'starts_at', 'ends_at', 'status', 'source', 'arrived_at', 'notes', 'revision', 'request_key', 'request_fingerprint'])]
+#[Fillable(['doctor_id', 'doctor_patient_id', 'doctor_facility_id', 'doctor_service_id', 'patient_name', 'patient_phone', 'service_name', 'price_minor', 'currency', 'duration_minutes', 'starts_at', 'ends_at', 'status', 'source', 'arrived_at', 'queue_order', 'queue_status', 'notes', 'revision', 'request_key', 'request_fingerprint'])]
 class DoctorAppointment extends Model
 {
     /** @use HasFactory<DoctorAppointmentFactory> */
@@ -24,6 +24,8 @@ class DoctorAppointment extends Model
     public const SOURCE_DOCTOR = 'doctor';
 
     public const SOURCE_FACILITY = 'facility';
+
+    public const QUEUE_STATUSES = ['late' => 'متأخر', 'departed' => 'غادر'];
 
     protected static function booted(): void
     {
@@ -132,13 +134,31 @@ class DoctorAppointment extends Model
         if ($this->status !== 'confirmed' || ! $this->starts_at->setTimezone(config('thera.schedule_timezone'))->isToday()) {
             return 'closed';
         }
+
+        return $this->receptionState();
+    }
+
+    public function receptionState(): string
+    {
+        if (! in_array($this->status, ['confirmed', 'completed', 'no_show'], true)) {
+            return 'closed';
+        }
+        if ($this->status === 'completed' || $this->visit?->closed_at) {
+            return 'completed';
+        }
+        if ($this->status === 'no_show') {
+            return 'no_show';
+        }
+        if ($this->visit) {
+            return 'in_visit';
+        }
+        if (array_key_exists((string) $this->queue_status, self::QUEUE_STATUSES)) {
+            return $this->queue_status;
+        }
         if (! $this->arrived_at) {
             return 'not_arrived';
         }
-        if ($this->relationLoaded('visit') && $this->visit && ! $this->visit->closed_at) {
-            return 'in_visit';
-        }
-        $requiresCollection = $this->payment_policy_snapshot ? $this->payment_policy_snapshot['remaining_timing'] !== 'after_visit' : $this->doctor->requiresCollectionBeforeVisit();
+        $requiresCollection = $this->payment_policy_snapshot ? ($this->payment_policy_snapshot['remaining_timing'] ?? 'before_visit') !== 'after_visit' : $this->doctor->requiresCollectionBeforeVisit();
         if ($this->remainingMinor() > 0 && $requiresCollection) {
             return 'waiting_payment';
         }
@@ -149,12 +169,12 @@ class DoctorAppointment extends Model
     /** @return array<string, mixed> */
     public function auditSnapshot(): array
     {
-        return $this->only(['doctor_facility_id', 'doctor_service_id', 'service_name', 'price_minor', 'currency', 'duration_minutes', 'starts_at', 'ends_at', 'status', 'arrived_at', 'revision']);
+        return $this->only(['doctor_facility_id', 'doctor_service_id', 'service_name', 'price_minor', 'currency', 'duration_minutes', 'starts_at', 'ends_at', 'status', 'arrived_at', 'queue_order', 'queue_status', 'revision']);
     }
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['payment_policy_snapshot' => 'array', 'hold_expires_at' => 'immutable_datetime', 'is_test' => 'boolean', 'test_paid_minor' => 'integer', 'starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime', 'arrived_at' => 'immutable_datetime', 'price_minor' => 'integer', 'duration_minutes' => 'integer', 'revision' => 'integer'];
+        return ['payment_policy_snapshot' => 'array', 'hold_expires_at' => 'immutable_datetime', 'is_test' => 'boolean', 'test_paid_minor' => 'integer', 'starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime', 'arrived_at' => 'immutable_datetime', 'queue_order' => 'integer', 'price_minor' => 'integer', 'duration_minutes' => 'integer', 'revision' => 'integer'];
     }
 }

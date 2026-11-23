@@ -6,46 +6,83 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Facility\Onboarding\StoreFacilityServiceRequest;
 use App\Http\Requests\Facility\Onboarding\UpdateFacilityServiceRequest;
 use App\Models\FacilityService;
+use App\Services\Facility\FacilityAuditRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class FacilityServiceController extends Controller
 {
-    public function store(StoreFacilityServiceRequest $request): JsonResponse|RedirectResponse
+    public function store(StoreFacilityServiceRequest $request, FacilityAuditRecorder $auditRecorder): JsonResponse|RedirectResponse
     {
-        $request->user('facility')->facility->services()->create(
+        $facilityService = $request->user('facility')->facility->services()->create(
             $this->serviceData($request->validated())
+        );
+        $auditRecorder->record(
+            $facilityService->facility_id,
+            $request->user('facility'),
+            'facility_service_created',
+            'facility_service',
+            $facilityService->id,
+            $facilityService->name,
+            [],
+            $this->serviceSnapshot($facilityService),
         );
 
         if ($request->expectsJson()) {
-            return $this->jsonResponse('تمت إضافة الخدمة الطبية.');
+            return $this->jsonResponse($request, __('تمت إضافة الخدمة الطبية.'));
         }
 
-        return back()->with('status', 'تمت إضافة الخدمة الطبية.');
+        return back()->with('status', __('تمت إضافة الخدمة الطبية.'));
     }
 
-    public function update(UpdateFacilityServiceRequest $request, FacilityService $facilityService): JsonResponse|RedirectResponse
+    public function update(UpdateFacilityServiceRequest $request, FacilityService $facilityService, FacilityAuditRecorder $auditRecorder): JsonResponse|RedirectResponse
     {
+        $before = $this->serviceSnapshot($facilityService);
         $facilityService->update($this->serviceData($request->validated()));
+        $auditRecorder->record(
+            $facilityService->facility_id,
+            $request->user('facility'),
+            'facility_service_updated',
+            'facility_service',
+            $facilityService->id,
+            $facilityService->name,
+            $before,
+            $this->serviceSnapshot($facilityService->refresh()),
+        );
 
         if ($request->expectsJson()) {
-            return $this->jsonResponse('تم تحديث بيانات الخدمة.');
+            return $this->jsonResponse($request, __('تم تحديث بيانات الخدمة.'));
         }
 
-        return back()->with('status', 'تم تحديث بيانات الخدمة.');
+        return back()->with('status', __('تم تحديث بيانات الخدمة.'));
     }
 
-    public function destroy(Request $request, FacilityService $facilityService): JsonResponse|RedirectResponse
+    public function destroy(Request $request, FacilityService $facilityService, FacilityAuditRecorder $auditRecorder): JsonResponse|RedirectResponse
     {
         abort_unless($facilityService->facility_id === $request->user('facility')->facility_id, 404);
+        abort_unless($request->user('facility')->canManageFacilityServices(), 403);
+        $before = $this->serviceSnapshot($facilityService);
+        $subjectId = $facilityService->id;
+        $subjectLabel = $facilityService->name;
+        $facilityId = $facilityService->facility_id;
         $facilityService->delete();
+        $auditRecorder->record(
+            $facilityId,
+            $request->user('facility'),
+            'facility_service_deleted',
+            'facility_service',
+            $subjectId,
+            $subjectLabel,
+            $before,
+            [],
+        );
 
         if ($request->expectsJson()) {
-            return $this->jsonResponse('تم حذف الخدمة من مسودة المركز.');
+            return $this->jsonResponse($request, __('تم حذف الخدمة من مسودة المركز.'));
         }
 
-        return back()->with('status', 'تم حذف الخدمة من مسودة المركز.');
+        return back()->with('status', __('تم حذف الخدمة من مسودة المركز.'));
     }
 
     /**
@@ -72,12 +109,22 @@ class FacilityServiceController extends Controller
         return ((int) $whole * 1000) + (int) str_pad(substr($fraction, 0, 3), 3, '0');
     }
 
-    private function jsonResponse(string $message): JsonResponse
+    /** @return array<string, mixed> */
+    private function serviceSnapshot(FacilityService $facilityService): array
+    {
+        return $facilityService->only([
+            'specialty_id', 'name', 'price_minor', 'currency', 'duration_minutes', 'notes', 'is_active',
+        ]);
+    }
+
+    private function jsonResponse(Request $request, string $message): JsonResponse
     {
         return response()->json([
             'message' => $message,
             'refresh' => true,
-            'url' => route('facility.onboarding.services.edit'),
+            'url' => $request->input('return_to') === 'services'
+                ? route('facility.services.index')
+                : route('facility.onboarding.services.edit'),
         ]);
     }
 }

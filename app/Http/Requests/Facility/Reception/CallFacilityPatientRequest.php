@@ -42,7 +42,7 @@ class CallFacilityPatientRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'revision.*' => 'تغيّرت بيانات الموعد. حدّث قائمة الانتظار قبل الاستدعاء.',
+            'revision.*' => __('facility.reception.validation.call_revision'),
         ];
     }
 }

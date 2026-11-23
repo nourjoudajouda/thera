@@ -73,7 +73,7 @@ class FacilityUserController extends Controller
             return $facilityUser;
         });
 
-        return $this->respond($request, "تم إنشاء حساب {$facilityUser->name}.");
+        return $this->respond($request, __('تم إنشاء حساب :name.', ['name' => $facilityUser->name]));
     }
 
     public function update(
@@ -115,7 +115,7 @@ class FacilityUserController extends Controller
             }
         });
 
-        return $this->respond($request, 'تم تحديث حساب الموظف وصلاحيات دخوله.');
+        return $this->respond($request, __('تم تحديث حساب الموظف وصلاحيات دخوله.'));
     }
 
     private function revokeDoctorAuthorizations(FacilityUser $facilityUser, FacilityUser $actor): void

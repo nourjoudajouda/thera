@@ -24,7 +24,7 @@ class SaveFacilityDoctorScheduleRequest extends FormRequest
 
         abort_unless($membership->facility_id === $facilityUser->facility_id, 404);
 
-        return true;
+        return $facilityUser->canManageFacilitySchedules();
     }
 
     /**
@@ -53,12 +53,12 @@ class SaveFacilityDoctorScheduleRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return (new SaveDoctorScheduleRequest)->messages();
+        return __('facility_doctors.schedule_messages');
     }
 
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return (new SaveDoctorScheduleRequest)->attributes();
+        return __('facility_doctors.schedule_attributes');
     }
 }

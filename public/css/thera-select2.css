@@ -33,7 +33,7 @@
     color: var(--thera-select-text);
     font-size: 13px;
     line-height: 42px;
-    text-align: right;
+    text-align: start;
 }
 
 .select2-container--default .select2-selection--single .select2-selection__placeholder {
@@ -113,7 +113,7 @@ select.is-invalid + .select2-container .select2-selection--multiple {
     outline: none;
     font-family: inherit;
     font-size: 12px;
-    text-align: right;
+    text-align: start;
 }
 
 .select2-search--dropdown .select2-search__field:focus {
@@ -130,7 +130,7 @@ select.is-invalid + .select2-container .select2-selection--multiple {
     padding: 9px 10px;
     color: #475569;
     font-size: 12px;
-    text-align: right;
+    text-align: start;
 }
 
 .select2-container--default .select2-results__option--selected {

@@ -45,17 +45,17 @@ class RegisterFacilityRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'facility_name.required' => 'أدخل اسم المركز الطبي.',
-            'email.required' => 'أدخل البريد الإلكتروني.',
-            'email.email' => 'أدخل بريدًا إلكترونيًا صحيحًا.',
-            'email.unique' => 'البريد الإلكتروني مستخدم مسبقًا.',
-            'phone.required' => 'أدخل رقم الهاتف.',
-            'phone.regex' => 'أدخل رقم هاتف صحيحًا مع رمز الدولة.',
-            'phone.unique' => 'رقم الهاتف مستخدم مسبقًا.',
-            'password.required' => 'أدخل كلمة المرور.',
-            'password.confirmed' => 'كلمتا المرور غير متطابقتين.',
-            'password.min' => 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.',
-            'terms.accepted' => 'يجب الموافقة على الشروط وسياسة الخصوصية.',
+            'facility_name.required' => __('أدخل اسم المركز الطبي.'),
+            'email.required' => __('أدخل البريد الإلكتروني.'),
+            'email.email' => __('أدخل بريدًا إلكترونيًا صحيحًا.'),
+            'email.unique' => __('البريد الإلكتروني مستخدم مسبقًا.'),
+            'phone.required' => __('أدخل رقم الهاتف.'),
+            'phone.regex' => __('أدخل رقم هاتف صحيحًا مع رمز الدولة.'),
+            'phone.unique' => __('رقم الهاتف مستخدم مسبقًا.'),
+            'password.required' => __('أدخل كلمة المرور.'),
+            'password.confirmed' => __('كلمتا المرور غير متطابقتين.'),
+            'password.min' => __('كلمة المرور يجب أن تكون 8 أحرف على الأقل.'),
+            'terms.accepted' => __('يجب الموافقة على الشروط وسياسة الخصوصية.'),
         ];
     }
 }

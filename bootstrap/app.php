@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureFacilityUserIsActive;
+use App\Http\Middleware\SetFacilityLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'facility.active' => EnsureFacilityUserIsActive::class,
+            'facility.locale' => SetFacilityLocale::class,
         ]);
         $middleware->redirectGuestsTo(
             fn (Request $request): string => match (true) {

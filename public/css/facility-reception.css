@@ -200,7 +200,7 @@
     position: absolute;
     z-index: 1;
     top: 50%;
-    right: 12px;
+    inset-inline-start: 12px;
     transform: translateY(-50%);
     color: #8ea1b6;
     font-size: 19px;
@@ -222,7 +222,7 @@
 }
 
 .fq-search input {
-    padding-right: 39px;
+    padding-inline-start: 39px;
 }
 
 .fq-filters input:focus,
@@ -270,7 +270,7 @@
 .fq-table th,
 .fq-table td {
     padding: 14px 11px;
-    text-align: right;
+    text-align: start;
     vertical-align: middle;
 }
 
@@ -365,6 +365,49 @@
 .fq-state-called { border-color: #a8d9f8; background: #eaf7ff; color: #087dbf; }
 .fq-state-in_visit { border-color: #cfc2fa; background: #f3f0ff; color: #6850c9; }
 .fq-state-no_show { border-color: #f1b5b5; background: #fff0f0; color: #b83d3d; }
+.fq-state-late { border-color: #fdba74; background: #fff7ed; color: #c2410c; }
+.fq-state-departed { border-color: #cbd5e1; background: #f1f5f9; color: #475569; }
+
+.fq-queue-order {
+    display: inline-grid;
+    min-width: 38px;
+    min-height: 28px;
+    place-items: center;
+    border: 1px solid #dbe7f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    padding: 4px 7px;
+    color: #4d6781;
+    font-size: 10px;
+    font-weight: 900;
+}
+
+.fq-action.fq-manage {
+    border-color: #c4b5fd;
+    color: #6d28d9;
+}
+
+.fq-queue-dialog-field {
+    display: grid;
+    gap: 7px;
+    margin-top: 13px;
+    color: #334155;
+    text-align: start;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.fq-queue-dialog-field select,
+.fq-queue-dialog-field textarea {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fff;
+    padding: 10px 12px;
+    color: #0f172a;
+    font: inherit;
+}
+
 
 .fq-actions {
     display: flex;
@@ -401,6 +444,28 @@
 
 .fq-action span:first-child {
     font-size: 16px;
+}
+
+.fq-icon-action {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+}
+
+.fq-icon-action .material-symbols-outlined {
+    font-size: 18px;
+}
+
+.fq-action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 .fq-action.fq-primary {

@@ -14,19 +14,16 @@ use App\Models\DoctorScheduleException;
 use App\Models\DoctorService;
 use App\Models\Patient;
 use App\Models\PatientDirectoryEvent;
-use App\Models\User;
 use App\Notifications\FacilityAppointmentChanged;
-use App\Notifications\PatientAccountCreated;
+use App\Services\PatientAccountRegistrationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +31,8 @@ use Illuminate\View\View;
 
 class DoctorAppointmentController extends Controller
 {
+    public function __construct(private PatientAccountRegistrationService $patientRegistration) {}
+
     public function index(Request $request): View
     {
         $doctor = $request->user('doctor');
@@ -258,7 +257,7 @@ class DoctorAppointmentController extends Controller
         $request->validate(['appointment' => ['nullable', 'integer', 'min:1']]);
         $appointment = null;
         if ($request->integer('appointment')) {
-            $appointment = DoctorAppointment::query()->with(['doctor', 'doctorFacility.facility', 'events', 'queueEntry', 'visit'])->withSum('payments as paid_minor', 'amount_minor')->findOrFail($request->integer('appointment'));
+            $appointment = DoctorAppointment::query()->with(['doctor', 'doctorFacility.facility', 'events.actorFacilityUser', 'events.actorDoctor', 'queueEntry', 'visit'])->withSum('payments as paid_minor', 'amount_minor')->findOrFail($request->integer('appointment'));
             Gate::forUser($request->user('doctor'))->authorize('view', $appointment);
         }
 
@@ -315,7 +314,7 @@ class DoctorAppointmentController extends Controller
             }
             $service = $this->ownService($doctor, $request->integer('doctor_service_id'));
             $start = $this->availableStart($service, $request->validated('date'), $request->validated('time'));
-            $newPatient = in_array($request->validated('patient_mode'), ['new', 'new_thera'], true);
+            $newPatient = $request->validated('patient_mode') === 'new_thera';
             $theraPatient = null;
             if ($request->validated('patient_mode') === 'thera') {
                 $theraPatient = Patient::where('public_id', $request->validated('thera_patient_id'))->lockForUpdate()->first();
@@ -324,12 +323,17 @@ class DoctorAppointmentController extends Controller
                 }
                 $patient = DoctorPatient::firstOrCreate(['doctor_id' => $doctor->id, 'patient_id' => $theraPatient->id], ['name' => $theraPatient->name, 'phone' => $theraPatient->phone]);
             } elseif ($request->validated('patient_mode') === 'new_thera') {
-                $theraPatient = $this->registerTheraPatient($doctor, $request);
+                $theraPatient = $this->patientRegistration->register(
+                    doctor: $doctor,
+                    name: $request->validated('patient_name'),
+                    phone: $request->validated('patient_phone'),
+                    email: $request->validated('patient_email'),
+                    rateLimitKey: 'doctor-network-patient:'.$doctor->id,
+                    createdBy: 'الطبيب '.$doctor->name,
+                );
                 $patient = DoctorPatient::create(['doctor_id' => $doctor->id, 'patient_id' => $theraPatient->id, 'name' => $theraPatient->name, 'phone' => $theraPatient->phone]);
             } else {
-                $patient = $newPatient
-                    ? DoctorPatient::create(['doctor_id' => $doctor->id, 'name' => $request->validated('patient_name'), 'phone' => $request->validated('patient_phone')])
-                    : DoctorPatient::whereBelongsTo($doctor)->findOrFail($request->integer('doctor_patient_id'));
+                $patient = DoctorPatient::whereBelongsTo($doctor)->findOrFail($request->integer('doctor_patient_id'));
             }
             $appointment = DoctorAppointment::query()->create([
                 ...$request->safe()->only(['notes', 'request_key']),
@@ -351,29 +355,6 @@ class DoctorAppointmentController extends Controller
             : 'تم تسجيل الموعد بنجاح. لم يُسجل أي دفع أو تحصيل.';
 
         return $this->saved($request, $appointment, $message);
-    }
-
-    private function registerTheraPatient(Doctor $doctor, SaveDoctorAppointmentRequest $request): Patient
-    {
-        $email = $request->validated('patient_email');
-        $duplicateMessage = 'تعذر إنشاء حساب جديد بهذا البريد. استخدم خيار مرضى ثيرا للمريض المسجل؛ لن تتغير بيانات دخوله.';
-        if (User::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
-            throw ValidationException::withMessages(['patient_email' => $duplicateMessage]);
-        }
-        $rateKey = 'doctor-network-patient:'.$doctor->id;
-        abort_if(RateLimiter::tooManyAttempts($rateKey, 10), 429, 'محاولات إنشاء حسابات كثيرة. حاول بعد دقيقة.');
-        RateLimiter::hit($rateKey, 60);
-        $password = Str::password(20, symbols: false);
-        try {
-            $user = User::create(['name' => $request->validated('patient_name'), 'email' => $email, 'password' => $password]);
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['patient_email' => $duplicateMessage]);
-        }
-        $patient = Patient::create(['user_id' => $user->id, 'name' => $user->name, 'phone' => $request->validated('patient_phone'), 'is_active' => true, 'booking_enabled' => false]);
-        $user->notify(new PatientAccountCreated($password, $patient->reference()));
-        PatientDirectoryEvent::create(['doctor_id' => $doctor->id, 'patient_id' => $patient->id, 'action' => 'account_created']);
-
-        return $patient;
     }
 
     public function update(SaveDoctorAppointmentRequest $request, DoctorAppointment $doctorAppointment): JsonResponse|RedirectResponse
@@ -469,7 +450,7 @@ class DoctorAppointmentController extends Controller
     /** @param array<string, mixed>|null $before */
     private function record(DoctorAppointment $appointment, string $action, ?array $before = null, ?string $reason = null): void
     {
-        $appointment->events()->create(['doctor_id' => $appointment->doctor_id, 'action' => $action, 'reason' => $reason, 'before' => $before, 'after' => $appointment->auditSnapshot()]);
+        $appointment->events()->create(['doctor_id' => $appointment->doctor_id, 'actor_doctor_id' => $appointment->doctor_id, 'action' => $action, 'reason' => $reason, 'before' => $before, 'after' => $appointment->auditSnapshot()]);
     }
 
     private function saved(Request $request, DoctorAppointment $appointment, string $message): JsonResponse|RedirectResponse

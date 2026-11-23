@@ -23,6 +23,8 @@ class DoctorFacilityStaffAuthorization extends Model
         'cancel_appointments' => 'إلغاء الموعد',
         'check_in_patients' => 'تسجيل وصول المريض',
         'manage_waiting_queue' => 'إدارة قائمة الانتظار',
+        'view_documents' => 'عرض المستندات المعتمدة',
+        'print_documents' => 'طباعة المستندات المعتمدة',
     ];
 
     public function doctorFacility(): BelongsTo

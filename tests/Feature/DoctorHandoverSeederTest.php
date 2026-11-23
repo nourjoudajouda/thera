@@ -8,6 +8,7 @@ use App\Models\DoctorAppointment;
 use App\Models\DoctorExternalReport;
 use App\Models\DoctorPatient;
 use App\Models\DoctorVisit;
+use App\Models\FacilityAdministrativeEvent;
 use App\Models\FacilityUser;
 use App\Models\Patient;
 use App\Models\PatientReminder;
@@ -63,6 +64,8 @@ class DoctorHandoverSeederTest extends TestCase
         $inactiveAdminBefore = $inactiveAdmin->fresh()->getAttributes();
         $facilityUserBefore = $facilityUser->fresh()->getAttributes();
         $facilityBefore = $facilityUser->facility->fresh()->getAttributes();
+        $facilityAudit = FacilityAdministrativeEvent::factory()->byFacilityUser($facilityUser)->create();
+        $facilityAuditBefore = $facilityAudit->refresh()->getAttributes();
         Mail::fake();
         Notification::fake();
 
@@ -75,6 +78,7 @@ class DoctorHandoverSeederTest extends TestCase
         $this->assertDatabaseCount('admins', 2);
         $this->assertSame($facilityUserBefore, $facilityUser->fresh()->getAttributes());
         $this->assertSame($facilityBefore, $facilityUser->facility->fresh()->getAttributes());
+        $this->assertSame($facilityAuditBefore, $facilityAudit->fresh()->getAttributes());
         $this->assertDatabaseCount('facility_users', 1);
         $this->assertModelMissing($old);
         $paths = Storage::disk('local')->files('handover-backups');

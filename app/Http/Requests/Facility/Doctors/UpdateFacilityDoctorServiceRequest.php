@@ -6,6 +6,7 @@ use App\Models\DoctorFacility;
 use App\Models\DoctorService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateFacilityDoctorServiceRequest extends FormRequest
 {
@@ -19,6 +20,7 @@ class UpdateFacilityDoctorServiceRequest extends FormRequest
 
         return $membership instanceof DoctorFacility
             && $service instanceof DoctorService
+            && ($this->user('facility')?->canManageFacilityServices() ?? false)
             && $membership->facility_id === $this->user('facility')?->facility_id
             && $service->doctor_facility_id === $membership->id;
     }
@@ -35,6 +37,7 @@ class UpdateFacilityDoctorServiceRequest extends FormRequest
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:240', 'multiple_of:5'],
             'instructions' => ['nullable', 'string', 'max:500'],
             'is_active' => ['required', 'boolean'],
+            'return_to' => ['nullable', Rule::in(['services'])],
         ];
     }
 
@@ -50,8 +53,8 @@ class UpdateFacilityDoctorServiceRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'price.required' => 'أدخل سعر الخدمة للطبيب.',
-            'duration_minutes.multiple_of' => 'مدة الخدمة يجب أن تكون بمضاعفات 5 دقائق.',
+            'price.required' => __('facility_doctors.enter_the_doctors_service_price'),
+            'duration_minutes.multiple_of' => __('facility_doctors.the_service_duration_must_be_a_multiple'),
         ];
     }
 }

@@ -38,7 +38,7 @@ class FacilityReceptionQueueController extends Controller
             );
 
             if ($appointment->revision !== $request->integer('revision')) {
-                throw ValidationException::withMessages(['revision' => 'تغيّرت بيانات الموعد. حدّث قائمة الانتظار قبل الاستدعاء.']);
+                throw ValidationException::withMessages(['revision' => __('facility.reception.backend.stale_call')]);
             }
 
             $today = CarbonImmutable::today(config('thera.schedule_timezone'));
@@ -47,7 +47,7 @@ class FacilityReceptionQueueController extends Controller
                 || ! $appointment->doctorFacility->facility->is_active
                 || $appointment->queueState() !== 'ready') {
                 throw ValidationException::withMessages([
-                    'revision' => 'الاستدعاء متاح لموعد اليوم بعد تسجيل الوصول واستكمال شروط الجاهزية فقط.',
+                    'revision' => __('facility.reception.backend.call_unavailable'),
                 ]);
             }
 
@@ -75,7 +75,7 @@ class FacilityReceptionQueueController extends Controller
         $url = route('facility.reception.index', [
             'date' => $appointment->starts_at->setTimezone(config('thera.schedule_timezone'))->toDateString(),
         ]);
-        $message = 'تم تسجيل استدعاء المريض وإشعار الطبيب. لم تبدأ زيارة طبية.';
+        $message = __('facility.reception.backend.called');
 
         return $request->expectsJson()
             ? response()->json(['message' => $message, 'refresh' => true, 'url' => $url])

@@ -7,6 +7,7 @@ use App\Models\DoctorAppointment;
 use App\Models\DoctorFacility;
 use App\Models\DoctorFacilityStaffAuthorization;
 use App\Models\FacilityUser;
+use App\Services\Facility\FacilityReception;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -23,12 +24,14 @@ class FacilityReceptionController extends Controller
         'waiting_payment' => 'وصل وينتظر التحصيل',
         'ready' => 'جاهز وينتظر',
         'called' => 'تم الاستدعاء',
+        'late' => 'متأخر',
+        'departed' => 'غادر',
         'in_visit' => 'داخل الزيارة',
         'completed' => 'انتهت الزيارة',
         'no_show' => 'لم يحضر',
     ];
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, FacilityReception $reception): Response
     {
         $facilityUser = $request->user('facility');
         abort_unless($facilityUser instanceof FacilityUser, 403);
@@ -43,39 +46,17 @@ class FacilityReceptionController extends Controller
             config('thera.schedule_timezone'),
         );
         $memberships = $this->accessibleMemberships($facilityUser);
-        $allAppointments = DoctorAppointment::query()
-            ->whereIn('doctor_facility_id', $memberships->modelKeys())
-            ->where('starts_at', '>=', $day->startOfDay()->utc())
-            ->where('starts_at', '<', $day->addDay()->startOfDay()->utc())
-            ->where('status', '!=', 'cancelled')
-            ->with([
-                'doctor:id,name,account_preferences',
-                'doctorFacility:id,facility_id,doctor_id,specialty_id,membership_status',
-                'doctorFacility.specialty:id,name_ar',
-                'doctorFacility.facility:id,name,is_active',
-                'queueEntry:id,doctor_appointment_id,called_at',
-                'visit:id,doctor_appointment_id,status,started_at,closed_at',
-            ])
-            ->withSum('payments as paid_minor', 'amount_minor')
-            ->orderBy('starts_at')
-            ->orderBy('id')
-            ->get()
-            ->each(fn (DoctorAppointment $appointment) => $appointment->setAttribute('reception_state', $this->state($appointment)));
+        $allAppointments = $reception->appointmentsForDay($memberships->modelKeys(), $day);
+        $this->addQueueMovementAvailability($allAppointments);
         $appointments = $this->filteredAppointments($allAppointments, $filters);
-        $summary = [
-            'expected' => $allAppointments->count(),
-            'arrived' => $allAppointments->whereNotNull('arrived_at')->count(),
-            'waiting' => $allAppointments->whereIn('reception_state', ['waiting_payment', 'ready', 'called'])->count(),
-            'in_visit' => $allAppointments->where('reception_state', 'in_visit')->count(),
-            'completed' => $allAppointments->where('reception_state', 'completed')->count(),
-        ];
+        $summary = $reception->summary($allAppointments);
         $permissions = $this->permissionMap($facilityUser, $memberships);
         $doctorQueues = $memberships->map(function (DoctorFacility $membership) use ($allAppointments): array {
             $doctorAppointments = $allAppointments->where('doctor_facility_id', $membership->id);
 
             return [
                 'membership' => $membership,
-                'waiting' => $doctorAppointments->whereIn('reception_state', ['waiting_payment', 'ready', 'called'])->count(),
+                'waiting' => $doctorAppointments->whereIn('reception_state', FacilityReception::WAITING_STATES)->count(),
                 'called' => $doctorAppointments->where('reception_state', 'called')->count(),
             ];
         });
@@ -91,7 +72,9 @@ class FacilityReceptionController extends Controller
             'filters' => $filters,
             'day' => $day,
             'today' => CarbonImmutable::today(config('thera.schedule_timezone'))->toDateString(),
-            'states' => self::STATES,
+            'states' => collect(array_keys(self::STATES))
+                ->mapWithKeys(fn (string $state): array => [$state => __("facility.reception.states.{$state}")])
+                ->all(),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -107,7 +90,7 @@ class FacilityReceptionController extends Controller
                     ->where('is_active', true)
                     ->whereJsonContains('permissions', 'view_appointments'),
             ))
-            ->with(['doctor:id,name,verification_status', 'specialty:id,name_ar'])
+            ->with(['doctor:id,name,verification_status', 'specialty:id,name_ar,name_en'])
             ->orderBy('id')
             ->get();
     }
@@ -132,39 +115,46 @@ class FacilityReceptionController extends Controller
                 ])), $search));
             });
 
-        $rank = ['waiting_payment' => 0, 'ready' => 1, 'called' => 2, 'not_arrived' => 3, 'in_visit' => 4, 'completed' => 5, 'no_show' => 6];
+        $rank = ['waiting_payment' => 0, 'ready' => 0, 'late' => 0, 'called' => 0, 'not_arrived' => 3, 'in_visit' => 4, 'completed' => 5, 'departed' => 6, 'no_show' => 7];
 
         return $filtered->sortBy(fn (DoctorAppointment $appointment): string => sprintf(
-            '%02d-%s-%010d',
+            '%02d-%01d-%010d-%s-%010d',
             $rank[$appointment->reception_state] ?? 9,
+            $appointment->queue_order === null ? 1 : 0,
+            $appointment->queue_order ?? 0,
             ($appointment->arrived_at ?? $appointment->starts_at)->format('YmdHis'),
             $appointment->id,
         ))->values();
     }
 
-    private function state(DoctorAppointment $appointment): string
+    /** @param EloquentCollection<int, DoctorAppointment> $appointments */
+    private function addQueueMovementAvailability(EloquentCollection $appointments): void
     {
-        if ($appointment->status === 'completed' || $appointment->visit?->closed_at) {
-            return 'completed';
-        }
+        $appointments->each(function (DoctorAppointment $appointment): void {
+            $appointment->setAttribute('can_move_up', false);
+            $appointment->setAttribute('can_move_down', false);
+        });
 
-        if ($appointment->status === 'no_show') {
-            return 'no_show';
-        }
+        $appointments
+            ->filter(fn (DoctorAppointment $appointment): bool => $appointment->status === 'confirmed'
+                && $appointment->arrived_at !== null
+                && $appointment->visit === null
+                && $appointment->queue_status !== 'departed')
+            ->groupBy('doctor_facility_id')
+            ->each(function (Collection $doctorAppointments): void {
+                $queue = $doctorAppointments->sortBy(fn (DoctorAppointment $appointment): string => sprintf(
+                    '%01d-%010d-%s-%010d',
+                    $appointment->queue_order === null ? 1 : 0,
+                    $appointment->queue_order ?? 0,
+                    $appointment->arrived_at->format('YmdHis'),
+                    $appointment->id,
+                ))->values();
 
-        if (! $appointment->arrived_at) {
-            return 'not_arrived';
-        }
-
-        if ($appointment->visit && ! $appointment->visit->closed_at) {
-            return 'in_visit';
-        }
-
-        if ($appointment->remainingMinor() > 0 && $appointment->doctor->requiresCollectionBeforeVisit()) {
-            return 'waiting_payment';
-        }
-
-        return $appointment->queueEntry ? 'called' : 'ready';
+                $queue->each(function (DoctorAppointment $appointment, int $index) use ($queue): void {
+                    $appointment->setAttribute('can_move_up', $index > 0);
+                    $appointment->setAttribute('can_move_down', $index < $queue->count() - 1);
+                });
+            });
     }
 
     /** @return array<int, list<string>> */

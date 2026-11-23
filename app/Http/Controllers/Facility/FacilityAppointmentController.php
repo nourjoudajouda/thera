@@ -10,7 +10,10 @@ use App\Models\DoctorFacility;
 use App\Models\DoctorPatient;
 use App\Models\DoctorService;
 use App\Models\FacilityUser;
+use App\Models\Patient;
+use App\Models\PatientDirectoryEvent;
 use App\Notifications\FacilityAppointmentChanged;
+use App\Services\PatientAccountRegistrationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -20,11 +23,14 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class FacilityAppointmentController extends Controller
 {
+    public function __construct(private PatientAccountRegistrationService $patientRegistration) {}
+
     public function index(Request $request): Response
     {
         $facilityUser = $request->user('facility');
@@ -135,9 +141,9 @@ class FacilityAppointmentController extends Controller
             CarbonImmutable::parse($data['date'], config('thera.schedule_timezone')),
             $service,
             $appointment?->id,
-        ) ?? ['status' => 'غير متاح', 'slots' => [], 'capacity' => 0, 'note' => 'احفظ جدول الطبيب أولًا من صفحة عضويته.'];
+        ) ?? ['status' => __('facility.appointments.row.unavailable'), 'slots' => [], 'capacity' => 0, 'note' => __('facility.appointments.backend.no_schedule')];
 
-        return response()->json($preview)->header('Cache-Control', 'private, no-store');
+        return response()->json($this->localizedAvailabilityPreview($preview))->header('Cache-Control', 'private, no-store');
     }
 
     public function patientLookup(Request $request): JsonResponse
@@ -157,9 +163,53 @@ class FacilityAppointmentController extends Controller
         return response()->json([
             'exists' => $patient !== null,
             'name' => $patient?->name,
+            'requires_email' => $patient === null,
             'message' => $patient
-                ? 'تم العثور على ملف مسجل لدى الطبيب. تحقق من الاسم قبل متابعة الحجز.'
-                : 'لا يوجد ملف بهذا الرقم لدى الطبيب. سيُنشأ ملف حجز جديد عند التأكيد.',
+                ? __('facility.appointments.backend.lookup_found')
+                : __('facility.appointments.backend.lookup_new'),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function theraPatients(Request $request): JsonResponse
+    {
+        $facilityUser = $request->user('facility');
+        abort_unless($facilityUser instanceof FacilityUser, 403);
+        $data = $request->validate([
+            'doctor_service_id' => ['required', 'integer', 'min:1'],
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+        $service = $this->accessibleService($facilityUser, (int) $data['doctor_service_id'], 'create_appointments');
+        $search = Str::of($data['q'] ?? '')->replace(['%', '_'], '')->trim()->limit(100)->toString();
+        $publicId = Str::of($search)->upper()->whenStartsWith('TH-', fn ($value) => $value->after('TH-'))->toString();
+        $patients = Patient::query()
+            ->where('is_active', true)
+            ->whereNotNull('user_id')
+            ->when($search !== '', function (Builder $query) use ($search, $publicId): void {
+                $query->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('phone', 'like', '%'.$search.'%')
+                    ->orWhere('public_id', 'like', $publicId.'%')
+                    ->orWhereHas('user', fn (Builder $userQuery): Builder => $userQuery->where('email', 'like', '%'.$search.'%'));
+            })
+            ->with('user:id,email')
+            ->select(['id', 'public_id', 'user_id', 'name', 'phone'])
+            ->orderBy('name')
+            ->orderBy('id')
+            ->limit(20)
+            ->get();
+
+        foreach ($patients as $patient) {
+            PatientDirectoryEvent::query()->create([
+                'doctor_id' => $service->doctorFacility->doctor_id,
+                'patient_id' => $patient->id,
+                'action' => 'facility_booking_lookup',
+            ]);
+        }
+
+        return response()->json([
+            'results' => $patients->map(fn (Patient $patient): array => [
+                'id' => $patient->public_id,
+                'text' => $patient->name.' — '.$patient->phone.' — '.$patient->user->email.' · '.$patient->reference(),
+            ]),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -179,30 +229,66 @@ class FacilityAppointmentController extends Controller
 
             if ($existing) {
                 if (! hash_equals($existing->request_fingerprint, $fingerprint)) {
-                    throw ValidationException::withMessages(['request_key' => 'استُخدم مفتاح الحجز لبيانات مختلفة. افتح نموذج حجز جديد.']);
+                    throw ValidationException::withMessages(['request_key' => __('facility.appointments.backend.request_key_reused')]);
                 }
 
                 return $existing;
             }
 
-            $patient = DoctorPatient::query()
-                ->whereBelongsTo($doctor)
-                ->where('phone', $request->validated('patient_phone'))
-                ->lockForUpdate()
-                ->first();
-
-            if ($patient && $patient->name !== $request->validated('patient_name')) {
-                throw ValidationException::withMessages([
-                    'patient_phone' => 'رقم الهاتف مرتبط بملف مريض باسم مختلف. تحقق من الهوية قبل الحجز.',
-                ]);
-            }
-
-            $patient ??= DoctorPatient::query()->create([
-                'doctor_id' => $doctor->id,
-                'name' => $request->validated('patient_name'),
-                'phone' => $request->validated('patient_phone'),
-            ]);
             $start = $this->availableStart($service, $request->validated('date'), $request->validated('time'));
+            if ($request->validated('patient_mode') === 'thera') {
+                $theraPatient = Patient::query()
+                    ->where('public_id', $request->validated('thera_patient_id'))
+                    ->where('is_active', true)
+                    ->whereNotNull('user_id')
+                    ->lockForUpdate()
+                    ->first();
+                if (! $theraPatient) {
+                    throw ValidationException::withMessages([
+                        'thera_patient_id' => __('facility.appointments.backend.patient_unavailable'),
+                    ]);
+                }
+                $patient = DoctorPatient::query()->firstOrCreate(
+                    ['doctor_id' => $doctor->id, 'patient_id' => $theraPatient->id],
+                    ['name' => $theraPatient->name, 'phone' => $theraPatient->phone],
+                );
+            } else {
+                $patient = DoctorPatient::query()
+                    ->whereBelongsTo($doctor)
+                    ->where('phone', $request->validated('patient_phone'))
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($patient && $patient->name !== $request->validated('patient_name')) {
+                    throw ValidationException::withMessages([
+                        'patient_phone' => __('facility.appointments.backend.phone_name_mismatch'),
+                    ]);
+                }
+
+                if (! $patient) {
+                    $email = $request->validated('patient_email');
+                    if (! is_string($email) || $email === '') {
+                        throw ValidationException::withMessages([
+                            'patient_email' => __('facility.appointments.backend.email_required'),
+                        ]);
+                    }
+
+                    $theraPatient = $this->patientRegistration->register(
+                        doctor: $doctor,
+                        name: $request->validated('patient_name'),
+                        phone: $request->validated('patient_phone'),
+                        email: $email,
+                        rateLimitKey: 'facility-network-patient:'.$facilityUser->facility_id,
+                        createdBy: __('facility.appointments.backend.created_by', ['facility' => $service->doctorFacility->facility->name]),
+                    );
+                    $patient = DoctorPatient::query()->create([
+                        'doctor_id' => $doctor->id,
+                        'patient_id' => $theraPatient->id,
+                        'name' => $theraPatient->name,
+                        'phone' => $theraPatient->phone,
+                    ]);
+                }
+            }
 
             try {
                 $appointment = DoctorAppointment::query()->create([
@@ -220,7 +306,7 @@ class FacilityAppointmentController extends Controller
                     'request_fingerprint' => $fingerprint,
                 ]);
             } catch (UniqueConstraintViolationException) {
-                throw ValidationException::withMessages(['time' => 'تم حجز هذا الموعد بالتزامن. حدّث الأوقات واختر فترة أخرى.']);
+                throw ValidationException::withMessages(['time' => __('facility.appointments.backend.concurrent_booking')]);
             }
 
             $this->record($appointment, $facilityUser, 'created');
@@ -230,13 +316,21 @@ class FacilityAppointmentController extends Controller
                 'action' => $patient->wasRecentlyCreated ? 'created_with_facility_booking' : 'facility_appointment_added',
                 'snapshot' => ['appointment_id' => $appointment->id, 'facility_user_id' => $facilityUser->id],
             ]);
+            if ($patient->patient_id) {
+                PatientDirectoryEvent::query()->create([
+                    'doctor_id' => $doctor->id,
+                    'patient_id' => $patient->patient_id,
+                    'doctor_appointment_id' => $appointment->id,
+                    'action' => 'appointment_booked',
+                ]);
+            }
 
             return $appointment;
         });
 
         $this->notifyDoctor($appointment, $facilityUser, 'created');
 
-        return $this->saved($request, $appointment, 'تم إنشاء الموعد وإشعار الطبيب. لم يُسجل أي تحصيل.');
+        return $this->saved($request, $appointment, __('facility.appointments.backend.created'));
     }
 
     public function update(
@@ -247,24 +341,25 @@ class FacilityAppointmentController extends Controller
         abort_unless($facilityUser instanceof FacilityUser, 403);
 
         DB::transaction(function () use ($request, $doctorAppointment, $facilityUser): void {
+            Doctor::query()->lockForUpdate()->findOrFail($doctorAppointment->doctor_id);
             $doctorAppointment->refresh();
             $this->ensureAppointmentAccess($facilityUser, $doctorAppointment, 'update_appointments');
             $this->editable($doctorAppointment, $request->integer('revision'));
 
             if ($doctorAppointment->starts_at->lessThanOrEqualTo(CarbonImmutable::now('UTC')) || $doctorAppointment->arrived_at) {
-                throw ValidationException::withMessages(['revision' => 'لا يمكن إعادة جدولة موعد بدأ وقته أو سُجل حضور المريض له.']);
+                throw ValidationException::withMessages(['revision' => __('facility.appointments.backend.reschedule_started')]);
             }
 
             $service = $this->accessibleService($facilityUser, $request->integer('doctor_service_id'), 'update_appointments');
             if ($service->doctorFacility->doctor_id !== $doctorAppointment->doctor_id) {
                 throw ValidationException::withMessages([
-                    'doctor_service_id' => 'إعادة الجدولة يجب أن تبقى مع الطبيب نفسه. أنشئ موعدًا جديدًا عند تغيير الطبيب.',
+                    'doctor_service_id' => __('facility.appointments.backend.same_doctor'),
                 ]);
             }
             $sameService = $doctorAppointment->doctor_service_id === $service->id;
 
             if (! $sameService && $doctorAppointment->payments()->exists()) {
-                throw ValidationException::withMessages(['doctor_service_id' => 'لا يمكن تغيير الخدمة لموعد له قيود مالية.']);
+                throw ValidationException::withMessages(['doctor_service_id' => __('facility.appointments.backend.financial_restriction')]);
             }
 
             if ($sameService) {
@@ -285,7 +380,7 @@ class FacilityAppointmentController extends Controller
 
         $this->notifyDoctor($doctorAppointment, $facilityUser, 'rescheduled');
 
-        return $this->saved($request, $doctorAppointment, 'تمت إعادة الجدولة وحُفظ السبب وإشعار الطبيب.');
+        return $this->saved($request, $doctorAppointment, __('facility.appointments.backend.rescheduled'));
     }
 
     public function status(
@@ -302,16 +397,16 @@ class FacilityAppointmentController extends Controller
             $membership = $doctorAppointment->doctorFacility;
 
             if ($membership->membership_status !== DoctorFacility::STATUS_ACTIVE || ! $membership->facility->is_active) {
-                throw ValidationException::withMessages(['action' => 'تعديل الموعد يتطلب عضوية نشطة في مركز نشط.']);
+                throw ValidationException::withMessages(['action' => __('facility.appointments.backend.active_membership_required')]);
             }
 
             $now = CarbonImmutable::now('UTC');
             $action = $data['action'];
             if ($action === 'arrived' && ($doctorAppointment->arrived_at || ! $doctorAppointment->starts_at->setTimezone(config('thera.schedule_timezone'))->isSameDay($now->setTimezone(config('thera.schedule_timezone'))))) {
-                throw ValidationException::withMessages(['action' => 'يسجل الحضور مرة واحدة، وفي يوم الموعد فقط.']);
+                throw ValidationException::withMessages(['action' => __('facility.appointments.backend.arrival_once')]);
             }
             if ($action === 'no_show' && ($doctorAppointment->ends_at->greaterThan($now) || $doctorAppointment->arrived_at)) {
-                throw ValidationException::withMessages(['action' => 'لا يسجل عدم الحضور قبل نهاية الموعد أو لمريض سُجل حضوره.']);
+                throw ValidationException::withMessages(['action' => __('facility.appointments.backend.no_show_timing')]);
             }
 
             $before = $doctorAppointment->auditSnapshot();
@@ -324,7 +419,7 @@ class FacilityAppointmentController extends Controller
 
         $this->notifyDoctor($doctorAppointment, $facilityUser, $data['action']);
 
-        return $this->saved($request, $doctorAppointment, 'تم تحديث الموعد وإشعار الطبيب.');
+        return $this->saved($request, $doctorAppointment, __('facility.appointments.backend.updated'));
     }
 
     /** @return Collection<int, DoctorFacility> */
@@ -399,17 +494,70 @@ class FacilityAppointmentController extends Controller
         $day = CarbonImmutable::parse($date, config('thera.schedule_timezone'));
         $preview = $service->doctorFacility->schedule?->preview($day, $service, $ignoreAppointmentId);
         if (! $preview || ! in_array($time, $preview['slots'], true)) {
+            $localizedPreview = $preview ? $this->localizedAvailabilityPreview($preview) : null;
+
             throw ValidationException::withMessages([
-                'time' => 'الوقت المختار غير متاح. حدّث الأوقات واختر فترة أخرى. '.($preview['note'] ?? 'لا يوجد جدول محفوظ للطبيب.'),
+                'time' => __('facility.appointments.backend.invalid_time', ['note' => $localizedPreview['note'] ?? __('facility.appointments.backend.no_schedule')]),
             ]);
         }
 
         $start = CarbonImmutable::parse($date.' '.$time, config('thera.schedule_timezone'));
         if ($start->format('Y-m-d H:i') !== $date.' '.$time) {
-            throw ValidationException::withMessages(['time' => 'هذا الوقت غير صالح في المنطقة الزمنية للجدول.']);
+            throw ValidationException::withMessages(['time' => __('facility.appointments.backend.invalid_timezone_time')]);
         }
 
         return $start->utc();
+    }
+
+    /**
+     * @param  array{status: string, slots: list<string>, capacity: int, note: string}  $preview
+     * @return array{status: string, slots: list<string>, capacity: int, note: string}
+     */
+    private function localizedAvailabilityPreview(array $preview): array
+    {
+        if (! app()->isLocale('en')) {
+            return $preview;
+        }
+
+        $statusKeys = [
+            'غير متاح' => 'unavailable',
+            'عطلة' => 'closed',
+            'ممتلئ' => 'full',
+            'محدود' => 'limited',
+            'متاح' => 'available',
+        ];
+        $noteKeys = [
+            'فعّل الجدول ثم اضغط حفظ الجدول.' => 'activate_schedule',
+            'أدخل سعة يومية أكبر من صفر ثم احفظ الجدول.' => 'daily_capacity',
+            'فعّل الخدمة من صفحة الخدمات والأسعار.' => 'activate_service',
+            'أكمل التحقق المهني للطبيب أولًا.' => 'verify_doctor',
+            'عضوية الطبيب والمنشأة يجب أن تكونا نشطتين.' => 'active_membership',
+            'عضوية الطبيب لا تقبل حجوزات جديدة.' => 'membership_bookings',
+            'حجوزات المنشأة غير مفعّلة؛ راجع إدارة المنشأة.' => 'facility_bookings',
+            'اختر خدمة تابعة لمنشأة الجدول.' => 'service_membership',
+            'لا يوجد دوام في هذا التاريخ، أو توجد إجازة أو فترة إغلاق. اختر يوم عمل آخر أو راجع الاستثناءات.' => 'closed_day',
+            'تُخصم المواعيد المسجلة من الأوقات والسعة اليومية. اختيار الوقت لا يثبته؛ يُفحص التوفر مجددًا عند حفظ الموعد.' => 'capacity_rule',
+            'الخدمة المختارة غير مرتبطة بفترات هذا اليوم. عدّل الفترة وأضف الخدمة، أو اختر خدمة مرتبطة بهذا اليوم.' => 'unlinked_service',
+            'مدة الخدمة أطول من الوقت المتصل المتاح بعد الاستراحات. وسّع الفترة أو اختر خدمة أقصر.' => 'duration',
+            'انتهت أوقات هذه الخدمة في التاريخ المختار. اختر تاريخًا لاحقًا أو أضف فترة عمل لاحقة.' => 'times_ended',
+            'لا توجد أوقات متاحة بعد استبعاد المواعيد المسجلة. اختر تاريخًا آخر.' => 'booked_times',
+            'اكتملت سعة الحجز اليومية لهذه المنشأة. اختر يومًا آخر.' => 'capacity_full',
+        ];
+
+        $preview['status'] = isset($statusKeys[$preview['status']])
+            ? __("facility.appointments.availability.statuses.{$statusKeys[$preview['status']]}")
+            : $preview['status'];
+        $preview['note'] = preg_replace_callback(
+            '/تنتهي علاقة الطبيب بالمركز في ([0-9\/]+)، ولا يمكن إنشاء حجز في هذا التاريخ\./u',
+            fn (array $matches): string => __('facility.appointments.availability.notes.termination', ['date' => $matches[1]]),
+            $preview['note'],
+        ) ?? $preview['note'];
+
+        foreach ($noteKeys as $arabic => $key) {
+            $preview['note'] = str_replace($arabic, __("facility.appointments.availability.notes.{$key}"), $preview['note']);
+        }
+
+        return $preview;
     }
 
     /** @return array<string, mixed> */
@@ -428,7 +576,7 @@ class FacilityAppointmentController extends Controller
     private function editable(DoctorAppointment $appointment, int $revision): void
     {
         if ($appointment->revision !== $revision || $appointment->status !== 'confirmed' || $appointment->visit()->exists()) {
-            throw ValidationException::withMessages(['revision' => 'تغيّر الموعد أو أُغلق. حدّث الصفحة قبل تنفيذ عملية جديدة.']);
+            throw ValidationException::withMessages(['revision' => __('facility.appointments.backend.stale_revision')]);
         }
     }
 

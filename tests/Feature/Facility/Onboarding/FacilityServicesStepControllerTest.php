@@ -77,6 +77,16 @@ class FacilityServicesStepControllerTest extends TestCase
             'price_minor' => 12500,
             'is_active' => true,
         ]);
+        $this->assertDatabaseHas('facility_administrative_events', [
+            'facility_id' => $facilityUser->facility_id,
+            'actor_facility_user_id' => $facilityUser->id,
+            'action' => 'facility_specialty_added',
+        ]);
+        $this->assertDatabaseHas('facility_administrative_events', [
+            'facility_id' => $facilityUser->facility_id,
+            'actor_facility_user_id' => $facilityUser->id,
+            'action' => 'facility_service_created',
+        ]);
     }
 
     public function test_facility_user_cannot_add_a_service_for_an_unassigned_specialty(): void

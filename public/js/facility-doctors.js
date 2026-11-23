@@ -1,6 +1,12 @@
 (() => {
     'use strict';
 
+    const translations = window.facilityDoctorTranslations || {};
+    const translate = (key, replacements = {}) => Object.entries(replacements).reduce(
+        (message, [placeholder, value]) => message.replace(`:${placeholder}`, value),
+        translations[key] || key,
+    );
+
     const normalize = value => String(value || '')
         .normalize('NFKD')
         .replace(/[\u064B-\u065F\u0670]/g, '')
@@ -25,7 +31,7 @@
         const empty = document.getElementById('facility-doctors-empty');
 
         if (count) {
-            count.textContent = `${visibleRows} أطباء`;
+            count.textContent = translate('doctor_count', { count: visibleRows });
         }
 
         if (empty) {
@@ -131,7 +137,7 @@
         status.value = button.dataset.status;
 
         if (subtitle) {
-            subtitle.textContent = `تعديل إعدادات ${button.dataset.name} التشغيلية داخل المركز.`;
+            subtitle.textContent = translate('membership_subtitle', { name: button.dataset.name });
         }
 
         window.jQuery?.(role).trigger('change.select2');

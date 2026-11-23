@@ -185,14 +185,14 @@
 <span>إنشاء حساب طبيب</span>
 </div>
 <h1 class="title">إنشاء حساب جديد</h1>
-<p class="subtitle">أنشئ حسابك الأساسي أولًا، وبعدها تكمل الملف المهني وطلب التحقق.</p>
-<form class="form register-form" id="doctor-register-form" method="POST" action="{{ route('doctor.register.store') }}" data-server-auth novalidate="">
+<p class="subtitle">@isset($invitation)أكمل إنشاء حسابك لمراجعة دعوة {{ $invitation->facility->name }} والانضمام إليها بعد موافقتك.@else أنشئ حسابك الأساسي أولًا، وبعدها تكمل الملف المهني وطلب التحقق. @endisset</p>
+<form class="form register-form" id="doctor-register-form" method="POST" action="{{ $registrationAction ?? route('doctor.register.store') }}" data-server-auth novalidate="">
 @csrf
 <div>
 <label class="label" for="register-name">الاسم الكامل</label>
 <div class="input-wrap">
 <span class="material-symbols-outlined input-icon">badge</span>
-<input autocomplete="name" class="field @error('name') error @enderror" id="register-name" name="name" value="{{ old('name') }}" placeholder="الاسم كما سيظهر في ملف الطبيب" type="text"/>
+<input autocomplete="name" class="field @error('name') error @enderror" id="register-name" name="name" value="{{ old('name', isset($invitation) ? $invitation->name : '') }}" placeholder="الاسم كما سيظهر في ملف الطبيب" type="text"/>
 </div>
 <p class="field-error @error('name') show @enderror" id="name-error">{{ $errors->first('name', 'أدخل الاسم الكامل.') }}</p>
 </div>
@@ -201,7 +201,7 @@
 <label class="label" for="register-email">البريد الإلكتروني</label>
 <div class="input-wrap">
 <span class="material-symbols-outlined input-icon">mail</span>
-<input autocomplete="email" class="field @error('email') error @enderror" id="register-email" name="email" value="{{ old('email') }}" placeholder="doctor@example.com" type="email"/>
+<input autocomplete="email" class="field @error('email') error @enderror" id="register-email" name="email" value="{{ old('email', isset($invitation) ? $invitation->email : '') }}" placeholder="doctor@example.com" type="email" @readonly(isset($invitation))/>
 </div>
 <p class="field-error @error('email') show @enderror" id="email-error">{{ $errors->first('email', 'أدخل بريدًا إلكترونيًا صحيحًا.') }}</p>
 </div>

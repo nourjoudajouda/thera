@@ -5,6 +5,28 @@ import vm from 'node:vm';
 
 const source = await readFile(new URL('../../public/js/facility-doctors.js', import.meta.url), 'utf8');
 
+test('service editing translates the dynamic title and keeps submitted values intact', async () => {
+    const script = await readFile(new URL('../../public/js/facility-doctor-membership.js', import.meta.url), 'utf8');
+    const listeners = new Map();
+    const ids = ['form', 'subtitle', 'price', 'currency', 'duration', 'instructions', 'active'];
+    const nodes = Object.fromEntries(ids.map(id => [id, {}]));
+    const suffixes = { form: 'form', subtitle: 'subtitle', price: 'price', currency: 'currency', duration: 'duration', instructions: 'instructions', active: 'active' };
+    const byId = new Map(Object.entries(suffixes).map(([id, suffix]) => ['doctor-service-edit-' + suffix, nodes[id]]));
+    const document = { getElementById: id => byId.get(id), addEventListener: (name, handler) => listeners.set(name, handler) };
+    const window = { facilityDoctorDetailTranslations: { service_subtitle: 'Update the price and duration of :name at this center.' } };
+    vm.runInNewContext(script, { window, document });
+    const button = { dataset: { action: '/service/4', name: '<b>Consultation</b>', price: '25.000', currency: 'JOD', duration: '30', instructions: 'Bring reports', active: '1' } };
+
+    listeners.get('click')({ target: { closest: () => button } });
+
+    assert.equal(nodes.subtitle.textContent, 'Update the price and duration of <b>Consultation</b> at this center.');
+    assert.equal(nodes.form.action, '/service/4');
+    assert.equal(nodes.price.value, '25.000');
+    assert.equal(nodes.duration.value, '30');
+    assert.equal(nodes.instructions.value, 'Bring reports');
+    assert.equal(nodes.active.checked, true);
+});
+
 function setupDoctorInvitation() {
     const delegatedHandlers = new Map();
     const eventListeners = new Map();

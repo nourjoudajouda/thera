@@ -56,9 +56,9 @@ class UpdateFacilityAppointmentStatusRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'action.in' => 'الإجراء المحدد غير صالح.',
-            'revision.*' => 'نسخة الموعد غير صالحة. أعد فتح الصفحة.',
-            'reason.required_if' => 'اكتب سبب الإلغاء أو عدم الحضور.',
+            'action.in' => __('facility.appointments.validation.action'),
+            'revision.*' => __('facility.appointments.validation.status_revision'),
+            'reason.required_if' => __('facility.appointments.validation.reason'),
         ];
     }
 }

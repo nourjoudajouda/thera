@@ -1,6 +1,8 @@
 (() => {
     'use strict';
 
+    const localize = (arabic, english) => document.documentElement?.lang === 'en' ? english : arabic;
+
     if (window.FacilityAjax) {
         return;
     }
@@ -11,12 +13,12 @@
         const isJson = response.headers.get('content-type')?.includes('application/json');
         const data = isJson ? await response.json() : {};
         const statusMessages = {
-            401: 'انتهت جلسة الدخول. سجّل دخولك مجددًا.',
-            403: 'لا تملك صلاحية تنفيذ هذا الإجراء.',
-            404: 'تعذر العثور على السجل المطلوب.',
-            419: 'انتهت صلاحية الجلسة. حدّث الصفحة قبل المحاولة مجددًا.',
+            401: localize('انتهت جلسة الدخول. سجّل دخولك مجددًا.', 'Your session expired. Sign in again.'),
+            403: localize('لا تملك صلاحية تنفيذ هذا الإجراء.', 'You do not have permission to perform this action.'),
+            404: localize('تعذر العثور على السجل المطلوب.', 'The requested record could not be found.'),
+            419: localize('انتهت صلاحية الجلسة. حدّث الصفحة قبل المحاولة مجددًا.', 'Your session expired. Refresh the page before trying again.'),
         };
-        const error = new Error(statusMessages[response.status] || data.message || 'تعذر إكمال الطلب. تحقق من الاتصال وحاول مجددًا.');
+        const error = new Error(statusMessages[response.status] || data.message || localize('تعذر إكمال الطلب. تحقق من الاتصال وحاول مجددًا.', 'Unable to complete the request. Check your connection and try again.'));
         error.errors = data.errors || {};
 
         throw error;
@@ -25,18 +27,27 @@
     const clearErrors = form => {
         form.querySelectorAll('[data-facility-ajax-error]').forEach(node => node.remove());
         form.querySelectorAll('.is-invalid').forEach(node => node.classList.remove('is-invalid'));
+        form.querySelectorAll('[data-facility-ajax-error-state]').forEach(node => {
+            node.removeAttribute('aria-invalid');
+            node.removeAttribute('data-facility-ajax-error-state');
+
+            if (node.dataset.facilityOriginalTitle !== undefined) {
+                node.setAttribute('title', node.dataset.facilityOriginalTitle);
+                delete node.dataset.facilityOriginalTitle;
+            }
+        });
     };
 
     const confirmsDeletion = async form => {
-        const title = form.dataset.facilityConfirm || 'تأكيد الحذف';
-        const text = form.dataset.facilityConfirmText || 'سيتم حذف هذا العنصر نهائيًا. هل تريد المتابعة؟';
+        const title = form.dataset.facilityConfirm || localize('تأكيد الحذف', 'Confirm deletion');
+        const text = form.dataset.facilityConfirmText || localize('سيتم حذف هذا العنصر نهائيًا. هل تريد المتابعة؟', 'This item will be permanently deleted. Continue?');
 
         if (window.TheraAlerts?.confirm) {
             try {
                 const result = await window.TheraAlerts.confirm({
                     title,
                     text,
-                    confirmButtonText: form.dataset.facilityConfirmButton || 'نعم، حذف',
+                    confirmButtonText: form.dataset.facilityConfirmButton || localize('نعم، حذف', 'Yes, delete'),
                     icon: 'warning',
                 });
 
@@ -57,24 +68,27 @@
 
     const showError = (error, form) => {
         const messages = Object.values(error.errors || {}).flat();
+        const compactAction = form.hasAttribute('data-facility-compact-action');
 
-        for (const [name, fieldMessages] of Object.entries(error.errors || {})) {
-            const field = fieldFor(form, name);
+        if (!compactAction) {
+            for (const [name, fieldMessages] of Object.entries(error.errors || {})) {
+                const field = fieldFor(form, name);
 
-            if (!(field instanceof HTMLElement)) {
-                continue;
+                if (!(field instanceof HTMLElement)) {
+                    continue;
+                }
+
+                field.classList.add('is-invalid');
+                const message = document.createElement('span');
+                message.className = 'facility-field-error';
+                message.dataset.facilityAjaxError = '';
+                message.textContent = fieldMessages[0];
+                const select2 = field.nextElementSibling?.classList.contains('select2') ? field.nextElementSibling : null;
+                (select2 || field).insertAdjacentElement('afterend', message);
             }
-
-            field.classList.add('is-invalid');
-            const message = document.createElement('span');
-            message.className = 'facility-field-error';
-            message.dataset.facilityAjaxError = '';
-            message.textContent = fieldMessages[0];
-            const select2 = field.nextElementSibling?.classList.contains('select2') ? field.nextElementSibling : null;
-            (select2 || field).insertAdjacentElement('afterend', message);
         }
 
-        if (!messages.length) {
+        if (!messages.length && !compactAction) {
             const alert = document.createElement('div');
             alert.className = 'facility-alert facility-alert-error';
             alert.dataset.facilityAjaxError = '';
@@ -82,6 +96,17 @@
             alert.innerHTML = '<span class="material-symbols-outlined">error</span><span></span>';
             alert.lastElementChild.textContent = error.message;
             form.prepend(alert);
+        }
+
+        if (compactAction) {
+            const submit = form.querySelector('[type="submit"]');
+
+            if (submit instanceof HTMLElement) {
+                submit.dataset.facilityOriginalTitle = submit.getAttribute('title') || '';
+                submit.dataset.facilityAjaxErrorState = '';
+                submit.setAttribute('aria-invalid', 'true');
+                submit.setAttribute('title', error.message);
+            }
         }
 
         const text = messages.length ? messages.join('\n') : error.message;
@@ -119,7 +144,7 @@
         const nextMain = documentFragment.querySelector('main.facility-main');
 
         if (!currentMain || !nextMain) {
-            throw new Error('تعذر تحديث محتوى الصفحة. حاول مجددًا.');
+            throw new Error(localize('تعذر تحديث محتوى الصفحة. حاول مجددًا.', 'Unable to refresh the page content. Try again.'));
         }
 
         destroySelect2(currentMain);
@@ -142,6 +167,12 @@
         window.FacilityDoctorStaff?.refresh();
         window.FacilityAppointments?.refresh();
         window.FacilityReception?.refresh();
+        window.FacilityDocuments?.refresh();
+        window.FacilityNotificationsPage?.refresh();
+        window.FacilityServices?.refresh();
+        window.FacilitySchedules?.refresh();
+        window.FacilityCollections?.refresh();
+        window.FacilityPatients?.refresh();
     };
 
     const lock = (form, submitter) => {
@@ -154,7 +185,7 @@
         const originalContent = submitter?.innerHTML;
 
         if (submitter) {
-            submitter.textContent = 'جارٍ الحفظ…';
+            submitter.textContent = localize('جارٍ الحفظ…', 'Saving…');
         }
 
         return () => {
@@ -221,7 +252,7 @@
             return;
         }
 
-        const intendedMethod = form.querySelector('input[name="_method"]')?.value || form.method;
+        const intendedMethod = form.querySelector('input[name="_method"]')?.value || form.getAttribute('method') || 'GET';
 
         if (intendedMethod.toUpperCase() === 'DELETE' && !await confirmsDeletion(form)) {
             return;
@@ -238,7 +269,8 @@
         let saved = false;
 
         try {
-            const response = await fetch(form.action, {
+            const actionUrl = new URL(form.getAttribute('action') || window.location.href, window.location.href);
+            const response = await fetch(actionUrl, {
                 method: 'POST',
                 body: formData,
                 credentials: 'same-origin',
@@ -253,7 +285,7 @@
             }
 
             if (!response.headers.get('content-type')?.includes('application/json')) {
-                throw new Error('تعذر تأكيد نتيجة الحفظ. تحقق من الجلسة قبل المحاولة مجددًا.');
+                throw new Error(localize('تعذر تأكيد نتيجة الحفظ. تحقق من الجلسة قبل المحاولة مجددًا.', 'Unable to confirm whether the changes were saved. Check your session before trying again.'));
             }
 
             const result = await response.json();
@@ -265,10 +297,12 @@
                 await render(result.url || window.location.href);
             }
 
-            window.TheraAlerts?.success(result.message || 'تم حفظ التغييرات.').catch(() => {});
+            window.FacilityNotifications?.refresh();
+
+            window.TheraAlerts?.success(result.message || localize('تم حفظ التغييرات.', 'Changes saved.')).catch(() => {});
         } catch (error) {
             if (saved) {
-                window.TheraAlerts?.error('تم الحفظ، لكن تعذر تحديث العرض. لا تعِد إرسال العملية قبل التحقق من البيانات.').catch(() => {});
+                window.TheraAlerts?.error(localize('تم الحفظ، لكن تعذر تحديث العرض. لا تعِد إرسال العملية قبل التحقق من البيانات.', 'Saved, but the view could not be refreshed. Check the data before submitting again.')).catch(() => {});
             } else {
                 showError(error, form);
             }

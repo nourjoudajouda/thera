@@ -35,7 +35,7 @@ class DoctorQueueController extends Controller
             }
             $entry = $doctorAppointment->queueEntry()->create(['doctor_id' => $request->user('doctor')->id, 'called_at' => CarbonImmutable::now('UTC')]);
             $doctorAppointment->update(['revision' => $doctorAppointment->revision + 1]);
-            $doctorAppointment->events()->create(['doctor_id' => $request->user('doctor')->id, 'action' => 'patient_called', 'after' => ['queue_entry_id' => $entry->id, 'called_at' => $entry->called_at->toIso8601String(), 'revision' => $doctorAppointment->revision]]);
+            $doctorAppointment->events()->create(['doctor_id' => $request->user('doctor')->id, 'actor_doctor_id' => $request->user('doctor')->id, 'action' => 'patient_called', 'after' => ['queue_entry_id' => $entry->id, 'called_at' => $entry->called_at->toIso8601String(), 'revision' => $doctorAppointment->revision]]);
         }, 3);
         $message = 'سُجل استدعاء المريض. لم تبدأ زيارة طبية تلقائيًا.';
 

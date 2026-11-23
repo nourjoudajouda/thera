@@ -11,6 +11,7 @@ use App\Models\DoctorSchedule;
 use App\Models\DoctorScheduleException;
 use App\Models\DoctorService;
 use App\Models\Facility;
+use App\Models\FacilityUser;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -26,6 +27,19 @@ class DoctorAppointmentControllerTest extends TestCase
         $this->get(route('doctor.appointments.index'))->assertRedirect(route('doctor.login'));
         $this->postJson(route('doctor.appointments.store'), [])->assertUnauthorized();
         $this->actingAs(Admin::factory()->create(), 'admin')->get(route('doctor.appointments.create'))->assertRedirect(route('doctor.login'));
+    }
+
+    public function test_appointment_history_identifies_the_actual_center_and_doctor_actors(): void
+    {
+        $service = $this->readyService();
+        $appointment = DoctorAppointment::factory()->create(['doctor_id' => $service->doctorFacility->doctor_id, 'doctor_facility_id' => $service->doctor_facility_id]);
+        $staff = FacilityUser::factory()->create(['facility_id' => $service->doctorFacility->facility_id, 'name' => 'موظف سجل الحضور']);
+        $appointment->events()->create(['doctor_id' => $appointment->doctor_id, 'actor_facility_user_id' => $staff->id, 'action' => 'arrived', 'after' => $appointment->auditSnapshot()]);
+        $appointment->events()->create(['doctor_id' => $appointment->doctor_id, 'actor_doctor_id' => $appointment->doctor_id, 'action' => 'patient_called', 'after' => $appointment->auditSnapshot()]);
+
+        $this->get(route('doctor.appointments.show', ['appointment' => $appointment->id]))
+            ->assertOk()->assertSee($staff->name)->assertSee($service->doctorFacility->doctor->name)
+            ->assertDontSee('بواسطة الطبيب صاحب الموعد');
     }
 
     public function test_booking_saves_server_price_duration_and_an_audit_event_without_payment(): void
@@ -487,7 +501,9 @@ class DoctorAppointmentControllerTest extends TestCase
     /** @return array<string, mixed> */
     private function payload(DoctorService $service): array
     {
-        return ['doctor_service_id' => $service->id, 'date' => '2026-10-15', 'time' => '09:00', 'patient_name' => 'مريض تجربة الحجز', 'patient_phone' => '+962790000777', 'request_key' => (string) Str::uuid()];
+        $requestKey = (string) Str::uuid();
+
+        return ['doctor_service_id' => $service->id, 'date' => '2026-10-15', 'time' => '09:00', 'patient_mode' => 'new_thera', 'patient_name' => 'مريض تجربة الحجز', 'patient_phone' => '+962790000777', 'patient_email' => $requestKey.'@example.test', 'request_key' => $requestKey];
     }
 
     private function book(DoctorService $service): DoctorAppointment

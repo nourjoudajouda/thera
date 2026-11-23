@@ -14,7 +14,7 @@ class DoctorScheduleManager
     {
         if ($revision !== ($schedule?->revision ?? 0)) {
             throw ValidationException::withMessages([
-                'revision' => 'تغيّر الجدول منذ فتح الصفحة. حدّث الصفحة قبل الحفظ لتجنب الكتابة فوق تغييرات أحدث.',
+                'revision' => __('facility_doctors.stale_revision'),
             ]);
         }
     }
@@ -31,7 +31,7 @@ class DoctorScheduleManager
         foreach ($periods as $index => $period) {
             if ($period['end'] <= $period['start']) {
                 throw ValidationException::withMessages([
-                    "periods.{$index}.end" => 'نهاية الفترة يجب أن تكون بعد بدايتها ضمن اليوم نفسه.',
+                    "periods.{$index}.end" => __('facility_doctors.period_end'),
                 ]);
             }
 
@@ -42,7 +42,7 @@ class DoctorScheduleManager
             foreach ($breaks as $break) {
                 if ($break['end'] <= $break['start'] || $break['start'] < $lastEnd || $break['end'] > $period['end']) {
                     throw ValidationException::withMessages([
-                        "periods.{$index}.breaks" => 'الاستراحات يجب أن تكون داخل الفترة، بنهاية بعد البداية، وبدون تداخل.',
+                        "periods.{$index}.breaks" => __('facility_doctors.invalid_breaks'),
                     ]);
                 }
 
@@ -65,13 +65,13 @@ class DoctorScheduleManager
 
                 if (! $service) {
                     throw ValidationException::withMessages([
-                        "periods.{$index}.service_ids" => 'اختر خدمات تابعة لهذه المنشأة فقط.',
+                        "periods.{$index}.service_ids" => __('facility_doctors.facility_services'),
                     ]);
                 }
 
                 if ($service->duration_minutes > $maxMinutes) {
                     throw ValidationException::withMessages([
-                        "periods.{$index}.service_ids" => "الفترة لا تتسع لخدمة {$service->name} بعد خصم الاستراحات.",
+                        "periods.{$index}.service_ids" => __('facility_doctors.service_too_long', ['service' => $service->name]),
                     ]);
                 }
             }
@@ -80,7 +80,7 @@ class DoctorScheduleManager
                 if ($otherPeriod['weekday'] === $normalizedPeriod['weekday']
                     && $this->overlaps($otherPeriod, $normalizedPeriod)) {
                     throw ValidationException::withMessages([
-                        'periods' => 'لا يمكن تداخل فترتين في اليوم نفسه.',
+                        'periods' => __('facility_doctors.two_periods_on_the_same_day_cannot'),
                     ]);
                 }
             }
@@ -129,7 +129,7 @@ class DoctorScheduleManager
                     foreach ($firstSchedule->periodsForDate($date) as $firstPeriod) {
                         foreach ($secondSchedule->periodsForDate($date) as $secondPeriod) {
                             if ($this->overlaps($firstPeriod, $secondPeriod)) {
-                                $this->throwConflict($secondSchedule->doctorFacility->facility->name.' بتاريخ '.$dateString);
+                                $this->throwConflict(__('facility_doctors.conflict_date', ['facility' => $secondSchedule->doctorFacility->facility->name, 'date' => $dateString]));
                             }
                         }
                     }
@@ -150,7 +150,7 @@ class DoctorScheduleManager
     private function throwConflict(string $facilityName): never
     {
         throw ValidationException::withMessages([
-            'periods' => 'يوجد تداخل مع دوام الطبيب في '.$facilityName.'. عدّل الوقت أو أوقف الجدول الآخر.',
+            'periods' => __('facility_doctors.schedule_conflict', ['facility' => $facilityName]),
         ]);
     }
 }

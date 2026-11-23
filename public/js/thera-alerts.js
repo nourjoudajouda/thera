@@ -1,19 +1,21 @@
 (() => {
     'use strict';
 
+    const localize = (arabic, english) => document.documentElement?.lang === 'en' ? english : arabic;
+
     if (window.TheraAlerts) return;
 
     const popup = options => {
         if (!window.Swal) {
-            return Promise.reject(new Error('تعذر تحميل نافذة التأكيد. حدّث الصفحة وحاول مجددًا.'));
+            return Promise.reject(new Error(localize('تعذر تحميل نافذة التأكيد. حدّث الصفحة وحاول مجددًا.', 'Unable to load the confirmation dialog. Refresh the page and try again.')));
         }
 
         return Promise.resolve(window.Swal.fire({
             width: 460,
             heightAuto: false,
             buttonsStyling: false,
-            confirmButtonText: 'حسنًا',
-            cancelButtonText: 'إلغاء',
+            confirmButtonText: localize('حسنًا', 'OK'),
+            cancelButtonText: localize('إلغاء', 'Cancel'),
             returnFocus: true,
             customClass: {
                 container: 'thera-alert-container',
@@ -29,11 +31,11 @@
     };
 
     window.TheraAlerts = {
-        confirm: ({ title = 'تأكيد الإجراء', text = '', confirmButtonText = 'نعم، تأكيد', icon = 'question' } = {}) =>
+        confirm: ({ title = localize('تأكيد الإجراء', 'Confirm action'), text = '', confirmButtonText = localize('نعم، تأكيد', 'Yes, confirm'), icon = 'question' } = {}) =>
             popup({ titleText: title, text, icon, confirmButtonText, showCancelButton: true, focusCancel: true, allowOutsideClick: false }),
-        success: (text, title = 'تم بنجاح') => popup({ titleText: title, text, icon: 'success' }),
-        error: (text, title = 'تعذر إكمال الإجراء') => popup({ titleText: title, text, icon: 'error' }),
-        info: (text, title = 'تنبيه') => popup({ titleText: title, text, icon: 'info' }),
+        success: (text, title = localize('تم بنجاح', 'Success')) => popup({ titleText: title, text, icon: 'success' }),
+        error: (text, title = localize('تعذر إكمال الإجراء', 'Unable to complete action')) => popup({ titleText: title, text, icon: 'error' }),
+        info: (text, title = localize('تنبيه', 'Notice')) => popup({ titleText: title, text, icon: 'info' }),
     };
 
     const pendingForms = new WeakSet();
@@ -52,9 +54,9 @@
 
         try {
             const result = await window.TheraAlerts.confirm({
-                title: form.dataset.theraConfirm || 'اعتماد هذا الطلب؟',
-                text: form.dataset.theraConfirmText || 'سيتم حفظ القرار وتحديث البيانات المرتبطة بالطلب.',
-                confirmButtonText: form.dataset.theraConfirmButton || 'نعم، تأكيد',
+                title: form.dataset.theraConfirm || localize('اعتماد هذا الطلب؟', 'Approve this request?'),
+                text: form.dataset.theraConfirmText || localize('سيتم حفظ القرار وتحديث البيانات المرتبطة بالطلب.', 'The decision will be saved and the related data updated.'),
+                confirmButtonText: form.dataset.theraConfirmButton || localize('نعم، تأكيد', 'Yes, confirm'),
                 icon: form.dataset.theraConfirmIcon || 'question',
             });
             if (result.isConfirmed && form.isConnected) {

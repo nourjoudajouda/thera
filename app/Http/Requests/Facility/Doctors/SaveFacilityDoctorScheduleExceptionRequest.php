@@ -33,7 +33,7 @@ class SaveFacilityDoctorScheduleExceptionRequest extends FormRequest
             abort_unless($exception->doctorSchedule->doctor_facility_id === $membership->id, 404);
         }
 
-        return true;
+        return $facilityUser->canManageFacilitySchedules();
     }
 
     /**
@@ -75,24 +75,24 @@ class SaveFacilityDoctorScheduleExceptionRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return array_replace((new SaveDoctorScheduleRequest)->messages(), [
-            'type.in' => 'نوع الاستثناء غير صالح.',
-            'date.date_format' => 'أدخل تاريخًا صحيحًا.',
-            'date.after_or_equal' => 'لا يمكن تعديل استثناء بتاريخ سابق لليوم.',
-            'date.before_or_equal' => 'اختر تاريخًا خلال سنة من اليوم.',
-            'periods.min' => 'أضف ساعات العمل الخاصة لهذا التاريخ.',
-            'periods.max' => 'الحد الأقصى أربع فترات خاصة في اليوم.',
-            'note.max' => 'الملاحظة لا تزيد عن 500 حرف.',
+        return array_replace(__('facility_doctors.schedule_messages'), [
+            'type.in' => __('facility_doctors.the_exception_type_is_invalid'),
+            'date.date_format' => __('facility_doctors.enter_a_valid_date'),
+            'date.after_or_equal' => __('facility_doctors.an_exception_dated_before_today_cannot_be'),
+            'date.before_or_equal' => __('facility_doctors.choose_a_date_within_one_year_from'),
+            'periods.min' => __('facility_doctors.add_special_working_hours_for_this_date'),
+            'periods.max' => __('facility_doctors.a_day_can_have_no_more_than'),
+            'note.max' => __('facility_doctors.the_note_must_not_exceed_500_characters'),
         ]);
     }
 
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return array_replace((new SaveDoctorScheduleRequest)->attributes(), [
-            'date' => 'تاريخ الاستثناء',
-            'type' => 'نوع الاستثناء',
-            'note' => 'الملاحظة',
+        return array_replace(__('facility_doctors.schedule_attributes'), [
+            'date' => __('facility_doctors.exception_date'),
+            'type' => __('facility_doctors.exception_type'),
+            'note' => __('facility_doctors.note'),
         ]);
     }
 }

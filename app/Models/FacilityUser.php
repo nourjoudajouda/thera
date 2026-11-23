@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\FacilityUserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -67,10 +68,52 @@ class FacilityUser extends Authenticatable
             && in_array($this->role, ['owner', 'admin', 'manager'], true);
     }
 
+    public function canManageFacilityDoctors(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE
+            && in_array($this->role, ['owner', 'admin', 'manager'], true);
+    }
+
+    public function canManageFacilityProfile(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE
+            && in_array($this->role, ['owner', 'admin'], true);
+    }
+
     public function canManageFacilityUsers(): bool
     {
         return $this->status === self::STATUS_ACTIVE
             && in_array($this->role, ['owner', 'admin'], true);
+    }
+
+    public function canViewFacilityAuditLog(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE
+            && in_array($this->role, ['owner', 'admin'], true);
+    }
+
+    public function canViewFacilityReports(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE
+            && in_array($this->role, ['owner', 'admin', 'manager', 'finance'], true);
+    }
+
+    public function canManageFacilityServices(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE
+            && in_array($this->role, ['owner', 'admin', 'manager'], true);
+    }
+
+    public function canManageFacilitySchedules(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE
+            && in_array($this->role, ['owner', 'admin', 'manager'], true);
+    }
+
+    public function canManageFacilityCollections(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE
+            && in_array($this->role, ['owner', 'admin', 'manager', 'receptionist', 'finance'], true);
     }
 
     public function canManageAllFacilityAppointments(): bool
@@ -94,6 +137,26 @@ class FacilityUser extends Authenticatable
             ->where('is_active', true)
             ->whereJsonContains('permissions', $permission)
             ->exists();
+    }
+
+    /** @return array<int, int> */
+    public function accessibleDoctorFacilityIds(?string $permission = null): array
+    {
+        if ($this->canManageAllFacilityAppointments()) {
+            return DoctorFacility::query()
+                ->where('facility_id', $this->facility_id)
+                ->pluck('id')
+                ->all();
+        }
+
+        return $this->doctorStaffAuthorizations()
+            ->where('is_active', true)
+            ->when($permission !== null, fn (Builder $query): Builder => $query
+                ->whereJsonContains('permissions', $permission))
+            ->whereHas('doctorFacility', fn (Builder $query): Builder => $query
+                ->where('facility_id', $this->facility_id))
+            ->pluck('doctor_facility_id')
+            ->all();
     }
 
     public function canManageFacilityUser(FacilityUser $facilityUser): bool

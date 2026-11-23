@@ -58,9 +58,9 @@ class UpdateFacilityDoctorStaffAuthorizationRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'permissions.required' => 'اختر صلاحية واحدة على الأقل.',
-            'permissions.min' => 'اختر صلاحية واحدة على الأقل.',
-            'permissions.*.in' => 'إحدى الصلاحيات المحددة غير معتمدة.',
+            'permissions.required' => __('facility_doctors.choose_at_least_one_permission'),
+            'permissions.min' => __('facility_doctors.choose_at_least_one_permission'),
+            'permissions.*.in' => __('facility_doctors.one_of_the_selected_permissions_is_invalid'),
         ];
     }
 }

@@ -49,7 +49,7 @@ class FacilityDoctorStaffAuthorizationController extends Controller
             ]);
         });
 
-        return $this->respond($request, $doctorFacility, 'تم منح الموظف صلاحيات المواعيد للطبيب.');
+        return $this->respond($request, $doctorFacility, __('facility_doctors.the_employee_was_granted_appointment_permissions_for'));
     }
 
     public function update(
@@ -84,7 +84,7 @@ class FacilityDoctorStaffAuthorizationController extends Controller
             ]);
         });
 
-        return $this->respond($request, $doctorFacility, 'تم تحديث صلاحيات الموظف.');
+        return $this->respond($request, $doctorFacility, __('facility_doctors.the_employee_permissions_were_updated'));
     }
 
     public function destroy(
@@ -112,7 +112,7 @@ class FacilityDoctorStaffAuthorizationController extends Controller
 
             if (! $authorization->is_active) {
                 throw ValidationException::withMessages([
-                    'authorization' => 'صلاحيات هذا الموظف ملغاة بالفعل.',
+                    'authorization' => __('facility_doctors.this_employees_permissions_have_already_been_revoked'),
                 ]);
             }
 
@@ -131,14 +131,14 @@ class FacilityDoctorStaffAuthorizationController extends Controller
             ]);
         });
 
-        return $this->respond($request, $doctorFacility, 'تم إلغاء تخويل الموظف مع الاحتفاظ بسجل العملية.');
+        return $this->respond($request, $doctorFacility, __('facility_doctors.the_employee_authorization_was_revoked_and_the'));
     }
 
     private function ensureConfigurableMembership(DoctorFacility $membership): void
     {
         if (! in_array($membership->membership_status, [DoctorFacility::STATUS_ACTIVE, DoctorFacility::STATUS_SUSPENDED], true)) {
             throw ValidationException::withMessages([
-                'membership' => 'يمكن إدارة الموظفين المخوّلين بعد قبول الطبيب للدعوة فقط.',
+                'membership' => __('facility_doctors.staff_authorizations_can_be_managed_after_the'),
             ]);
         }
     }

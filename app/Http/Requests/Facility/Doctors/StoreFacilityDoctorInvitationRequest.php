@@ -16,7 +16,8 @@ class StoreFacilityDoctorInvitationRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user('facility') instanceof FacilityUser;
+        return $this->user('facility') instanceof FacilityUser
+            && $this->user('facility')->canManageFacilityDoctors();
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */
@@ -59,7 +60,7 @@ class StoreFacilityDoctorInvitationRequest extends FormRequest
                 $primarySpecialtyId = $doctor?->primarySpecialtyAssignment?->specialty_id;
 
                 if ($primarySpecialtyId !== null && $primarySpecialtyId !== $this->integer('specialty_id')) {
-                    $validator->errors()->add('specialty_id', 'يجب اعتماد التخصص الأساسي المسجّل في ملف الطبيب.');
+                    $validator->errors()->add('specialty_id', __('facility.doctors.invitation_validation.primary_specialty'));
                 }
 
                 if ($doctor !== null && $primarySpecialtyId === null) {
@@ -68,7 +69,7 @@ class StoreFacilityDoctorInvitationRequest extends FormRequest
                         ->exists();
 
                     if (! $specialtyBelongsToFacility) {
-                        $validator->errors()->add('specialty_id', 'اختر تخصصًا مضافًا إلى هذا المركز.');
+                        $validator->errors()->add('specialty_id', __('facility.doctors.invitation_validation.facility_specialty'));
                     }
                 }
 
@@ -78,7 +79,7 @@ class StoreFacilityDoctorInvitationRequest extends FormRequest
                     ->exists();
 
                 if ($hasMembership) {
-                    $validator->errors()->add('doctor_id', 'الطبيب مرتبط بهذا المركز بالفعل أو لديه طلب عضوية سابق.');
+                    $validator->errors()->add('doctor_id', __('facility.doctors.invitation_validation.existing_membership'));
                 }
 
                 $hasPendingInvitation = FacilityDoctorInvitation::query()
@@ -88,7 +89,7 @@ class StoreFacilityDoctorInvitationRequest extends FormRequest
                     ->exists();
 
                 if ($hasPendingInvitation) {
-                    $validator->errors()->add('email', 'توجد دعوة معلّقة لهذا البريد الإلكتروني بالفعل.');
+                    $validator->errors()->add('email', __('facility.doctors.invitation_validation.existing_invitation'));
                 }
             },
         ];
@@ -107,15 +108,15 @@ class StoreFacilityDoctorInvitationRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'doctor_id.exists' => 'الطبيب المحدد غير متاح.',
-            'name.required' => 'أدخل اسم الطبيب.',
-            'name.max' => 'اسم الطبيب يجب ألا يتجاوز 150 حرفًا.',
-            'email.required' => 'أدخل البريد الإلكتروني للطبيب.',
-            'email.email' => 'أدخل بريدًا إلكترونيًا صحيحًا.',
-            'specialty_id.required' => 'اختر تخصص الطبيب داخل المركز.',
-            'specialty_id.exists' => 'التخصص المحدد غير متاح.',
-            'role.required' => 'اختر دور الطبيب داخل المركز.',
-            'role.in' => 'دور الطبيب المحدد غير صالح.',
+            'doctor_id.exists' => __('facility.doctors.validation.doctor_unavailable'),
+            'name.required' => __('facility.doctors.validation.name_required'),
+            'name.max' => __('facility.doctors.validation.name_max'),
+            'email.required' => __('facility.doctors.validation.email_required'),
+            'email.email' => __('facility.doctors.validation.email_valid'),
+            'specialty_id.required' => __('facility.doctors.validation.specialty_required'),
+            'specialty_id.exists' => __('facility.doctors.validation.specialty_unavailable'),
+            'role.required' => __('facility.doctors.validation.role_required'),
+            'role.in' => __('facility.doctors.validation.role_invalid'),
         ];
     }
 }

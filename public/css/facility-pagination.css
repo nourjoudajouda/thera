@@ -1,0 +1,17 @@
+.facility-workspace-body .thera-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 16px; border-top: 1px solid var(--facility-border); }
+.facility-workspace-body .thera-pagination-summary { margin: 0; color: #75859a; font-size: 12px; }
+.facility-workspace-body .thera-pagination-summary strong { display: inline-block; direction: ltr; unicode-bidi: isolate; color: #263b56; font-variant-numeric: tabular-nums; }
+.facility-workspace-body .thera-pagination-pages { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; direction: inherit; }
+.facility-workspace-body :is(.thera-pagination-page, .thera-pagination-arrow, .thera-pagination-ellipsis) { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 6px; border: 1px solid #d8e3ee; border-radius: 9px; background: #fff; color: #526b84; font-size: 12px; font-weight: 700; text-decoration: none; }
+.facility-workspace-body :is(a.thera-pagination-page, a.thera-pagination-arrow):hover { border-color: #0797e9; background: #eff9ff; color: #087fc0; }
+.facility-workspace-body .thera-pagination-pages a:focus-visible { outline: 2px solid #0797e9; outline-offset: 3px; }
+.facility-workspace-body .thera-pagination-page.is-current { border-color: #0797e9; background: #0797e9; color: #fff; }
+.facility-workspace-body .thera-pagination-arrow .material-symbols-outlined { font-size: 20px; }
+html[dir="ltr"] .facility-workspace-body .thera-pagination-arrow .material-symbols-outlined { transform: rotate(180deg); }
+.facility-workspace-body .thera-pagination-arrow.is-disabled { border-color: #e8eef4; background: #f7f9fb; color: #a1afbe; }
+.facility-workspace-body .thera-pagination-ellipsis { min-width: 20px; border-color: transparent; background: transparent; color: #8494a7; }
+@media (max-width: 720px) {
+    .facility-workspace-body .thera-pagination { justify-content: center; padding: 16px 12px; }
+    .facility-workspace-body .thera-pagination-summary { flex-basis: 100%; text-align: center; }
+    .facility-workspace-body .thera-pagination-pages { justify-content: center; }
+}

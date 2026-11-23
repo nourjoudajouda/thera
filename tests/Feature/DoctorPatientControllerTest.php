@@ -13,6 +13,8 @@ use App\Models\DoctorReferral;
 use App\Models\DoctorSchedule;
 use App\Models\DoctorService;
 use App\Models\DoctorVisit;
+use App\Models\User;
+use App\Notifications\PatientAccountCreated;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -83,7 +85,7 @@ class DoctorPatientControllerTest extends TestCase
         }
     }
 
-    public function test_new_booking_creates_one_file_on_retry_and_never_merges_same_name_or_phone(): void
+    public function test_new_booking_creates_one_thera_file_on_retry_and_later_booking_reuses_that_file(): void
     {
         $service = $this->readyService();
         $data = $this->bookingPayload($service);
@@ -94,11 +96,16 @@ class DoctorPatientControllerTest extends TestCase
         $this->assertDatabaseCount('doctor_patients', 1);
         $data['request_key'] = (string) Str::uuid();
         $data['time'] = '10:30';
+        $this->postJson(route('doctor.appointments.store'), $data)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('patient_email');
+        $data['patient_mode'] = 'existing';
+        $data['doctor_patient_id'] = DoctorPatient::query()->sole()->id;
         $this->postJson(route('doctor.appointments.store'), $data)->assertOk();
-        $this->assertDatabaseCount('doctor_patients', 2);
-        $this->assertSame(2, DoctorAppointment::distinct()->count('doctor_patient_id'));
+        $this->assertDatabaseCount('doctor_patients', 1);
+        $this->assertSame(1, DoctorAppointment::query()->distinct()->count('doctor_patient_id'));
         Mail::assertNothingSent();
-        Notification::assertNothingSent();
+        Notification::assertSentToTimes(User::query()->sole(), PatientAccountCreated::class, 1);
     }
 
     public function test_existing_patient_booking_uses_server_identity_and_preserves_file_id(): void
@@ -189,6 +196,6 @@ class DoctorPatientControllerTest extends TestCase
     /** @return array<string,mixed> */
     private function bookingPayload(DoctorService $service): array
     {
-        return ['doctor_service_id' => $service->id, 'date' => '2026-10-31', 'time' => '09:00', 'patient_mode' => 'new', 'patient_name' => 'ليلى محمود', 'patient_phone' => '+962790111222', 'request_key' => (string) Str::uuid()];
+        return ['doctor_service_id' => $service->id, 'date' => '2026-10-31', 'time' => '09:00', 'patient_mode' => 'new_thera', 'patient_name' => 'ليلى محمود', 'patient_phone' => '+962790111222', 'patient_email' => 'layla@example.test', 'request_key' => (string) Str::uuid()];
     }
 }

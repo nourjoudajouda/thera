@@ -12,7 +12,8 @@ class UpdateFacilityDoctorMembershipRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user('facility') instanceof FacilityUser;
+        return $this->user('facility') instanceof FacilityUser
+            && $this->user('facility')->canManageFacilityDoctors();
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */
@@ -37,11 +38,11 @@ class UpdateFacilityDoctorMembershipRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'role.required' => 'اختر دور الطبيب داخل المركز.',
-            'role.in' => 'دور الطبيب المحدد غير صالح.',
-            'membership_status.required' => 'اختر حالة العضوية.',
-            'membership_status.in' => 'حالة العضوية المحددة غير صالحة.',
-            'context.in' => 'وجهة العودة المحددة غير صالحة.',
+            'role.required' => __('facility.doctors.validation.role_required'),
+            'role.in' => __('facility.doctors.validation.role_invalid'),
+            'membership_status.required' => __('facility.doctors.validation.status_required'),
+            'membership_status.in' => __('facility.doctors.validation.status_invalid'),
+            'context.in' => __('facility.doctors.validation.context_invalid'),
         ];
     }
 }

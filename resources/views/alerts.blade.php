@@ -1,7 +1,7 @@
 @once
 <style>
     .swal2-container.thera-alert-container { z-index: 20000; }
-    .thera-alert-popup { direction: rtl; font-family: 'Tajawal', sans-serif; border-radius: 22px; padding: 24px; border: 1px solid #e2e8f0; box-shadow: 0 24px 70px rgba(19,32,56,.18); }
+    .thera-alert-popup { direction: inherit; font-family: 'Tajawal', sans-serif; border-radius: 22px; padding: 24px; border: 1px solid #e2e8f0; box-shadow: 0 24px 70px rgba(19,32,56,.18); }
     .thera-alert-title { font-size: 22px; font-weight: 800; color: #132038; padding: 8px 12px 0; line-height: 1.5; }
     .thera-alert-text { font-size: 14px; color: #64748b; line-height: 1.9; margin: 12px 8px 0; }
     .thera-alert-actions { gap: 10px; margin-top: 24px; width: 100%; }
@@ -12,7 +12,7 @@
     .thera-alert-cancel:hover { background: #edf2f7; }
     .thera-alert-button:focus-visible { outline: 3px solid #7dd3fc; outline-offset: 3px; }
     .thera-alert-popup .swal2-icon { margin-top: 8px; }
-    .thera-alert-popup select,
+    .thera-alert-popup > .swal2-select,
     .thera-alert-popup .select2-container { display: none !important; }
     @media (max-width: 575px) { .thera-alert-popup { padding: 20px 16px; } .thera-alert-title { font-size: 20px; } }
 </style>

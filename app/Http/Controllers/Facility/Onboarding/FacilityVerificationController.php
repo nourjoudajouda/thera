@@ -27,7 +27,7 @@ class FacilityVerificationController extends Controller
 
         if (! $this->servicesAreComplete($facility)) {
             return redirect()->route('facility.onboarding.services.edit')
-                ->withErrors(['verification' => 'أضف تخصصًا وخدمة نشطة واحدة على الأقل قبل الانتقال إلى وثائق الاعتماد.']);
+                ->withErrors(['verification' => __('أضف تخصصًا وخدمة نشطة واحدة على الأقل قبل الانتقال إلى وثائق الاعتماد.')]);
         }
 
         $draftRequest = $facility->verificationRequests()
@@ -86,7 +86,7 @@ class FacilityVerificationController extends Controller
             $this->draft($facility)->update($request->validated());
         });
 
-        return $this->respond($request, 'تم حفظ بيانات الترخيص.', route('facility.onboarding.verification.edit'));
+        return $this->respond($request, __('تم حفظ بيانات الترخيص.'), route('facility.onboarding.verification.edit'));
     }
 
     public function storeDocument(StoreFacilityVerificationDocumentRequest $request): JsonResponse|RedirectResponse
@@ -103,7 +103,7 @@ class FacilityVerificationController extends Controller
                 $documentType = $request->string('document_type')->toString();
                 $file = $request->file('document');
                 $path = $file->store("facility-verification-documents/{$facility->id}", 'local');
-                abort_unless(is_string($path), 500, 'تعذر حفظ المستند.');
+                abort_unless(is_string($path), 500, __('تعذر حفظ المستند.'));
 
                 $documents = $verificationRequest->documents ?? [];
                 $oldPath = $documents[$documentType]['path'] ?? null;
@@ -128,7 +128,7 @@ class FacilityVerificationController extends Controller
             Storage::disk('local')->delete($oldPath);
         }
 
-        return $this->respond($request, 'تم رفع المستند بنجاح.', route('facility.onboarding.verification.edit'));
+        return $this->respond($request, __('تم رفع المستند بنجاح.'), route('facility.onboarding.verification.edit'));
     }
 
     public function destroyDocument(Request $request, string $documentType): JsonResponse|RedirectResponse
@@ -152,7 +152,7 @@ class FacilityVerificationController extends Controller
             Storage::disk('local')->delete($removedPath);
         }
 
-        return $this->respond($request, 'تم حذف المستند من المسودة.', route('facility.onboarding.verification.edit'));
+        return $this->respond($request, __('تم حذف المستند من المسودة.'), route('facility.onboarding.verification.edit'));
     }
 
     public function submit(SubmitFacilityVerificationRequest $request): JsonResponse|RedirectResponse
@@ -170,24 +170,24 @@ class FacilityVerificationController extends Controller
                 ->first();
 
             if (! $verificationRequest) {
-                throw ValidationException::withMessages(['verification' => 'أدخل بيانات الترخيص وارفع المستندات المطلوبة قبل إرسال الطلب.']);
+                throw ValidationException::withMessages(['verification' => __('أدخل بيانات الترخيص وارفع المستندات المطلوبة قبل إرسال الطلب.')]);
             }
 
             if (! $this->servicesAreComplete($facility)) {
-                throw ValidationException::withMessages(['verification' => 'أكمل بيانات المركز وأضف تخصصًا وخدمة نشطة قبل إرسال الطلب.']);
+                throw ValidationException::withMessages(['verification' => __('أكمل بيانات المركز وأضف تخصصًا وخدمة نشطة قبل إرسال الطلب.')]);
             }
 
             if (! filled($verificationRequest->license_number) || ! filled($verificationRequest->license_issuer)) {
-                throw ValidationException::withMessages(['verification' => 'أدخل رقم ترخيص المنشأة والجهة المصدرة قبل إرسال الطلب.']);
+                throw ValidationException::withMessages(['verification' => __('أدخل رقم ترخيص المنشأة والجهة المصدرة قبل إرسال الطلب.')]);
             }
 
             if (! $verificationRequest->hasAllRequiredDocuments()) {
-                throw ValidationException::withMessages(['verification' => 'ارفع جميع وثائق الاعتماد الأساسية قبل إرسال الطلب.']);
+                throw ValidationException::withMessages(['verification' => __('ارفع جميع وثائق الاعتماد الأساسية قبل إرسال الطلب.')]);
             }
 
             if ($facility->verificationRequests()->where('status', FacilityVerificationRequest::STATUS_SUBMITTED)
                 ->whereKeyNot($verificationRequest->id)->exists()) {
-                throw ValidationException::withMessages(['verification' => 'يوجد طلب اعتماد قيد المراجعة بالفعل.']);
+                throw ValidationException::withMessages(['verification' => __('يوجد طلب اعتماد قيد المراجعة بالفعل.')]);
             }
 
             $verificationRequest->update([
@@ -206,13 +206,13 @@ class FacilityVerificationController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => 'تم إرسال طلب اعتماد المركز إلى الإدارة بنجاح.',
+                'message' => __('تم إرسال طلب اعتماد المركز إلى الإدارة بنجاح.'),
                 'navigate' => true,
                 'url' => $statusUrl,
             ]);
         }
 
-        return redirect()->to($statusUrl)->with('status', 'تم إرسال طلب اعتماد المركز إلى الإدارة بنجاح.');
+        return redirect()->to($statusUrl)->with('status', __('تم إرسال طلب اعتماد المركز إلى الإدارة بنجاح.'));
     }
 
     public function status(Request $request): View|RedirectResponse
@@ -273,7 +273,7 @@ class FacilityVerificationController extends Controller
                 FacilityVerificationRequest::STATUS_CHANGES_REQUIRED,
                 FacilityVerificationRequest::STATUS_REJECTED,
             ], true)) {
-                throw ValidationException::withMessages(['verification' => 'يمكن تعديل الطلب بعد طلب استكمال الوثائق أو رفضه فقط.']);
+                throw ValidationException::withMessages(['verification' => __('يمكن تعديل الطلب بعد طلب استكمال الوثائق أو رفضه فقط.')]);
             }
 
             $this->draft($facility);
@@ -283,25 +283,25 @@ class FacilityVerificationController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => 'تم تجهيز مسودة جديدة بالبيانات السابقة. عدّل المطلوب ثم أعد الإرسال.',
+                'message' => __('تم تجهيز مسودة جديدة بالبيانات السابقة. عدّل المطلوب ثم أعد الإرسال.'),
                 'navigate' => true,
                 'url' => $editUrl,
             ]);
         }
 
         return redirect()->to($editUrl)
-            ->with('status', 'تم تجهيز مسودة جديدة بالبيانات السابقة. عدّل المطلوب ثم أعد الإرسال.');
+            ->with('status', __('تم تجهيز مسودة جديدة بالبيانات السابقة. عدّل المطلوب ثم أعد الإرسال.'));
     }
 
     private function ensureCanApply(Facility $facility): void
     {
         if ($facility->verification_status === 'verified'
             || $facility->verificationRequests()->where('status', FacilityVerificationRequest::STATUS_APPROVED)->exists()) {
-            throw ValidationException::withMessages(['verification' => 'تم اعتماد المركز بالفعل؛ لا يمكن تقديم طلب اعتماد جديد.']);
+            throw ValidationException::withMessages(['verification' => __('تم اعتماد المركز بالفعل؛ لا يمكن تقديم طلب اعتماد جديد.')]);
         }
 
         if ($facility->verificationRequests()->where('status', FacilityVerificationRequest::STATUS_SUBMITTED)->exists()) {
-            throw ValidationException::withMessages(['verification' => 'يوجد طلب اعتماد قيد المراجعة؛ لا يمكن تعديل البيانات أو الوثائق الآن.']);
+            throw ValidationException::withMessages(['verification' => __('يوجد طلب اعتماد قيد المراجعة؛ لا يمكن تعديل البيانات أو الوثائق الآن.')]);
         }
     }
 

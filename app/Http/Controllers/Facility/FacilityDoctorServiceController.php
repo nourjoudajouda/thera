@@ -49,7 +49,7 @@ class FacilityDoctorServiceController extends Controller
             ]);
         });
 
-        return $this->respond($request, $doctorFacility, 'تم ربط الخدمة بالطبيب وحفظ سعرها.');
+        return $this->respond($request, $doctorFacility, __('facility_doctors.the_service_was_linked_to_the_doctor'));
     }
 
     public function update(
@@ -77,7 +77,7 @@ class FacilityDoctorServiceController extends Controller
             ]);
         });
 
-        return $this->respond($request, $doctorFacility, 'تم تحديث سعر الخدمة وإعداداتها.');
+        return $this->respond($request, $doctorFacility, __('facility_doctors.the_service_price_and_settings_were_updated'));
     }
 
     public function destroy(
@@ -85,25 +85,26 @@ class FacilityDoctorServiceController extends Controller
         DoctorFacility $doctorFacility,
         DoctorService $doctorService,
     ): JsonResponse|RedirectResponse {
+        abort_unless($request->user('facility')?->canManageFacilityServices(), 403);
         $this->ensureOwnedService($request, $doctorFacility, $doctorService);
 
         if (DoctorAppointment::query()->where('doctor_service_id', $doctorService->id)->exists()
             || $this->isUsedInSchedule($doctorService)) {
             throw ValidationException::withMessages([
-                'service' => 'لا يمكن إزالة خدمة مرتبطة بمواعيد أو فترات دوام. أوقفها مؤقتًا للحفاظ على السجل.',
+                'service' => __('facility_doctors.a_service_linked_to_appointments_or_working'),
             ]);
         }
 
         $doctorService->delete();
 
-        return $this->respond($request, $doctorFacility, 'تمت إزالة الخدمة من عضوية الطبيب.');
+        return $this->respond($request, $doctorFacility, __('facility_doctors.the_service_was_removed_from_the_doctor'));
     }
 
     private function ensureConfigurableMembership(DoctorFacility $membership): void
     {
         if (! in_array($membership->membership_status, [DoctorFacility::STATUS_ACTIVE, DoctorFacility::STATUS_SUSPENDED], true)) {
             throw ValidationException::withMessages([
-                'membership' => 'يمكن إعداد الخدمات بعد قبول الطبيب للدعوة فقط.',
+                'membership' => __('facility_doctors.services_can_be_configured_after_the_doctor'),
             ]);
         }
     }
@@ -115,7 +116,7 @@ class FacilityDoctorServiceController extends Controller
 
         if (! $specialtyId || $catalogService->specialty_id !== $specialtyId) {
             throw ValidationException::withMessages([
-                'facility_service_id' => 'اختر خدمة من تخصص الطبيب المعتمد في هذه العضوية.',
+                'facility_service_id' => __('facility_doctors.choose_a_service_matching_the_approved_specialty'),
             ]);
         }
     }
@@ -131,7 +132,7 @@ class FacilityDoctorServiceController extends Controller
             || ! $membership->facility->is_active
             || ! $membership->facility->bookings_enabled) {
             throw ValidationException::withMessages([
-                'is_active' => 'تفعيل الخدمة يتطلب عضوية نشطة وطبيبًا موثقًا وتفعيل حجوزات المركز. يمكنك حفظها متوقفة مؤقتًا.',
+                'is_active' => __('facility_doctors.activating_the_service_requires_an_active_membership'),
             ]);
         }
     }
@@ -177,6 +178,9 @@ class FacilityDoctorServiceController extends Controller
         string $message,
     ): JsonResponse|RedirectResponse {
         $url = route('facility.doctors.show', ['doctorFacility' => $membership, 'tab' => 'services']);
+        if ($request->input('return_to') === 'services') {
+            $url = route('facility.services.index', ['view' => 'doctors']);
+        }
 
         return $request->expectsJson()
             ? response()->json(['message' => $message, 'refresh' => true, 'url' => $url])

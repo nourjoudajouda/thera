@@ -17,6 +17,21 @@ class FacilityDoctorMembershipServicesTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_english_service_validation_and_link_confirmation_are_localized(): void
+    {
+        [$owner, $membership, $catalogService] = $this->membershipScenario();
+        $payload = ['facility_service_id' => $catalogService->id, 'price' => '25', 'duration_minutes' => 30, 'is_active' => false];
+
+        $this->actingAs($owner, 'facility')->withSession(['facility_locale' => 'en'])
+            ->postJson(route('facility.doctors.services.store', $membership), [...$payload, 'price' => ''])
+            ->assertUnprocessable()->assertJsonPath('errors.price.0', 'Enter the doctor’s service price.');
+
+        $this->postJson(route('facility.doctors.services.store', $membership), $payload)
+            ->assertOk()->assertJsonPath('message', 'The service was linked to the doctor and its price saved.');
+
+        $this->assertDatabaseHas('doctor_services', ['doctor_facility_id' => $membership->id, 'facility_service_id' => $catalogService->id, 'is_active' => false]);
+    }
+
     public function test_facility_can_view_its_doctor_membership_with_matching_catalog_services(): void
     {
         $facilityUser = FacilityUser::factory()->create();

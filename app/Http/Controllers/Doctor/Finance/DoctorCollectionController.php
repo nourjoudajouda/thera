@@ -3,15 +3,13 @@
 namespace App\Http\Controllers\Doctor\Finance;
 
 use App\Http\Controllers\Controller;
-use App\Models\Doctor;
 use App\Models\DoctorAppointment;
-use App\Models\DoctorFacility;
 use App\Models\DoctorPayment;
+use App\Services\Finance\AppointmentCollectionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -19,6 +17,8 @@ use Illuminate\View\View;
 
 class DoctorCollectionController extends Controller
 {
+    public function __construct(private AppointmentCollectionService $collectionService) {}
+
     public function index(Request $request): View
     {
         $doctor = $request->user('doctor');
@@ -57,7 +57,18 @@ class DoctorCollectionController extends Controller
             throw ValidationException::withMessages(['amount' => 'مبلغ التحصيل يجب أن يكون أكبر من صفر.']);
         }
 
-        return $this->save($request, $doctorAppointment, $amount);
+        $payment = $this->collectionService->record(
+            $doctorAppointment,
+            $amount,
+            $request->string('method')->toString(),
+            $request->input('reference'),
+            $request->input('reason'),
+            $request->integer('revision'),
+            $request->string('request_key')->toString(),
+            actorDoctor: $request->user('doctor'),
+        );
+
+        return $this->respond($request, $doctorAppointment, $payment, false);
     }
 
     public function reverse(Request $request, DoctorPayment $doctorPayment): JsonResponse|RedirectResponse
@@ -65,57 +76,26 @@ class DoctorCollectionController extends Controller
         Gate::forUser($request->user('doctor'))->authorize('update', $doctorPayment->doctorAppointment);
         $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500'], 'revision' => ['required', 'integer', 'min:1'], 'request_key' => ['required', 'uuid']], ['reason.required' => 'اكتب سبب عكس القيد.']);
 
-        return $this->save($request, $doctorPayment->doctorAppointment, -$doctorPayment->amount_minor, $doctorPayment);
+        $payment = $this->collectionService->reverse(
+            $doctorPayment,
+            $request->string('reason')->toString(),
+            $request->integer('revision'),
+            $request->string('request_key')->toString(),
+            actorDoctor: $request->user('doctor'),
+        );
+
+        return $this->respond($request, $doctorPayment->doctorAppointment, $payment, true);
     }
 
-    private function save(Request $request, DoctorAppointment $appointment, int $amount, ?DoctorPayment $original = null): JsonResponse|RedirectResponse
-    {
-        $payment = DB::transaction(function () use ($request, $appointment, $amount, $original): DoctorPayment {
-            Doctor::query()->lockForUpdate()->findOrFail($request->user('doctor')->id);
-            $appointment->refresh()->load(['doctorFacility.facility', 'queueEntry'])->loadSum('payments as paid_minor', 'amount_minor');
-            abort_if($appointment->is_test, 409, 'هذا موعد تجريبي؛ لا يسجل تحصيل حقيقي عليه.');
-            $kind = $original ? 'reversal' : 'payment';
-            $payload = ['appointment' => $appointment->id, 'kind' => $kind, 'amount' => $amount, 'method' => $original?->method ?? $request->input('method'), 'reference' => $original ? $original->reference : $request->input('reference'), 'reason' => $request->input('reason'), 'original' => $original?->id];
-            $fingerprint = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
-            $existing = DoctorPayment::query()->where('doctor_id', $request->user('doctor')->id)->where('request_key', $request->input('request_key'))->first();
-            if ($existing) {
-                if (! hash_equals($existing->request_fingerprint, $fingerprint)) {
-                    throw ValidationException::withMessages(['request_key' => 'استُخدم مفتاح العملية لبيانات مختلفة؛ أعد فتح النموذج.']);
-                }
-
-                return $existing;
-            }
-            if ($appointment->revision !== $request->integer('revision')) {
-                throw ValidationException::withMessages(['revision' => 'تغيّر الموعد أو التحصيل؛ حدّث البيانات قبل المتابعة.']);
-            }
-            if ($original) {
-                if ($original->kind !== 'payment' || $original->reversal()->exists()) {
-                    throw ValidationException::withMessages(['reason' => 'لا يمكن عكس هذا القيد أو عكسه أكثر من مرة.']);
-                }
-                if ($appointment->queueEntry) {
-                    throw ValidationException::withMessages(['reason' => 'لا يُعكس القيد بعد استدعاء المريض من هذه الشاشة؛ يلزم مسار مراجعة مالية منفصل.']);
-                }
-            } else {
-                if (! in_array($appointment->status, ['confirmed', 'completed'], true) || $appointment->doctorFacility->membership_status !== DoctorFacility::STATUS_ACTIVE || ! $appointment->doctorFacility->facility->is_active) {
-                    throw ValidationException::withMessages(['amount' => 'لا يُسجل تحصيل لموعد ملغى أو عدم حضور، أو خارج عضوية ومنشأة نشطتين.']);
-                }
-                if ($amount > $appointment->remainingMinor()) {
-                    throw ValidationException::withMessages(['amount' => 'المبلغ أكبر من المتبقي على هذا الموعد؛ حدّث البيانات قبل المتابعة.']);
-                }
-            }
-            $payment = $appointment->payments()->create([
-                'doctor_id' => $request->user('doctor')->id, 'kind' => $kind, 'amount_minor' => $amount, 'currency' => $appointment->currency,
-                'method' => $original?->method ?? $request->input('method'), 'reference' => $original ? $original->reference : $request->input('reference'), 'reason' => $request->input('reason'),
-                'reversal_of_id' => $original?->id, 'request_key' => $request->input('request_key'), 'request_fingerprint' => $fingerprint,
-                'receipt_snapshot' => $original?->receipt_snapshot ?? ['patient_name' => $appointment->patient_name, 'service_name' => $appointment->service_name, 'facility_name' => $appointment->doctorFacility->facility->name, 'starts_at' => $appointment->starts_at->toIso8601String(), 'price_minor' => $appointment->price_minor, 'currency' => $appointment->currency],
-            ]);
-            $before = ['paid_minor' => $appointment->paidMinor(), 'revision' => $appointment->revision];
-            $appointment->update(['revision' => $appointment->revision + 1]);
-            $appointment->events()->create(['doctor_id' => $request->user('doctor')->id, 'action' => $original ? 'payment_reversed' : 'payment_recorded', 'reason' => $request->input('reason'), 'before' => $before, 'after' => ['payment_id' => $payment->id, 'amount_minor' => $amount, 'currency' => $payment->currency, 'paid_minor' => $before['paid_minor'] + $amount, 'revision' => $appointment->revision]]);
-
-            return $payment;
-        }, 3);
-        $message = $original ? 'حُفظ قيد عكسي مستقل مع السبب. لا ينفذ هذا الإجراء استردادًا ماليًا فعليًا.' : 'تم تسجيل التحصيل وحفظ الإيصال وتحديث المتبقي.';
+    private function respond(
+        Request $request,
+        DoctorAppointment $appointment,
+        DoctorPayment $payment,
+        bool $reversed,
+    ): JsonResponse|RedirectResponse {
+        $message = $reversed
+            ? 'حُفظ قيد عكسي مستقل مع السبب. لا ينفذ هذا الإجراء استردادًا ماليًا فعليًا.'
+            : 'تم تسجيل التحصيل وحفظ الإيصال وتحديث المتبقي.';
         $url = route('doctor.finance.collections', ['appointment' => $appointment->id, 'date' => $appointment->starts_at->setTimezone(config('thera.schedule_timezone'))->toDateString()]);
 
         return $request->expectsJson() ? response()->json(['message' => $message, 'url' => $url, 'receipt_url' => route('doctor.finance.receipt', $payment)]) : redirect($url)->with('status', $message);
@@ -124,7 +104,7 @@ class DoctorCollectionController extends Controller
     public function receipt(Request $request, DoctorPayment $doctorPayment): View
     {
         Gate::forUser($request->user('doctor'))->authorize('view', $doctorPayment->doctorAppointment);
-        $doctorPayment->load(['doctor', 'original', 'reversal']);
+        $doctorPayment->load(['doctor', 'facilityUser', 'original', 'reversal']);
 
         return view('doctor.finance.receipt', ['payment' => $doctorPayment]);
     }

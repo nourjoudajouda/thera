@@ -14,6 +14,22 @@ class FacilityDoctorStaffAuthorizationControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_english_staff_permission_validation_and_grant_confirmation_are_localized(): void
+    {
+        [$owner, $membership, $staffMember] = $this->authorizationScenario();
+        $payload = ['facility_user_id' => $staffMember->id, 'permissions' => ['view_appointments'], 'is_active' => true];
+
+        $this->actingAs($owner, 'facility')->withSession(['facility_locale' => 'en'])
+            ->postJson(route('facility.doctors.staff-authorizations.store', $membership), [...$payload, 'permissions' => []])
+            ->assertUnprocessable()->assertJsonPath('errors.permissions.0', 'Choose at least one permission.');
+
+        $this->postJson(route('facility.doctors.staff-authorizations.store', $membership), $payload)
+            ->assertOk()->assertJsonPath('message', 'The employee was granted appointment permissions for this doctor.');
+
+        $this->assertDatabaseHas('doctor_facility_staff_authorizations', ['doctor_facility_id' => $membership->id, 'facility_user_id' => $staffMember->id, 'is_active' => true]);
+        $this->assertDatabaseHas('doctor_facility_staff_authorization_events', ['actor_facility_user_id' => $owner->id, 'event_type' => DoctorFacilityStaffAuthorizationEvent::TYPE_GRANTED]);
+    }
+
     public function test_staff_tab_lists_only_authorizations_for_the_selected_membership(): void
     {
         [$owner, $membership, $staffMember] = $this->authorizationScenario();

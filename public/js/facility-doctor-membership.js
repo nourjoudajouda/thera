@@ -1,6 +1,11 @@
 (() => {
     'use strict';
 
+    const t = (key, values = {}) => Object.entries(values).reduce(
+        (text, [name, value]) => text.replaceAll(`:${name}`, String(value)),
+        window.facilityDoctorDetailTranslations?.[key] || key,
+    );
+
     const syncCatalogService = select => {
         const option = select?.selectedOptions?.[0];
         const price = document.getElementById('doctor-service-create-price');
@@ -21,7 +26,7 @@
 
         if (note) {
             note.textContent = option.value && option.dataset.notes
-                ? `ملاحظة الكتالوج: ${option.dataset.notes}`
+                ? t('catalog_note', { note: option.dataset.notes })
                 : '';
         }
 
@@ -52,7 +57,7 @@
         }
 
         if (subtitle) {
-            subtitle.textContent = `تحديث سعر ومدة ${button.dataset.name} داخل هذا المركز.`;
+            subtitle.textContent = t('service_subtitle', { name: button.dataset.name });
         }
 
         window.jQuery?.(duration).trigger('change.select2');

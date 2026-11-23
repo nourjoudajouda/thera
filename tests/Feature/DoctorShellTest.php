@@ -7,10 +7,13 @@ use App\Models\Doctor;
 use App\Models\DoctorAppointment;
 use App\Models\DoctorDiagnosticOrder;
 use App\Models\DoctorExternalReport;
+use App\Models\DoctorFacility;
 use App\Models\DoctorPayment;
 use App\Models\DoctorReferral;
 use App\Models\DoctorVisit;
 use App\Models\FacilityDoctorInvitation;
+use App\Models\FacilityUser;
+use App\Notifications\DoctorFacilityTerminationChanged;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -80,6 +83,21 @@ class DoctorShellTest extends TestCase
             ->assertJsonPath('items.0.count', 1)
             ->assertJsonPath('items.0.label', 'دعوات مراكز بانتظار ردك')
             ->assertJsonPath('items.0.url', route('doctor.account.facility-invitations.index'));
+    }
+
+    public function test_membership_termination_notification_appears_in_the_doctor_shell(): void
+    {
+        $doctor = Doctor::factory()->create();
+        $membership = DoctorFacility::factory()->create(['doctor_id' => $doctor->id]);
+        $actor = FacilityUser::factory()->create(['facility_id' => $membership->facility_id]);
+        $doctor->notify(new DoctorFacilityTerminationChanged($membership->load('facility'), 'scheduled', $actor));
+
+        $this->actingAs($doctor, 'doctor')
+            ->getJson(route('doctor.shell.notifications'))
+            ->assertOk()
+            ->assertJsonPath('items.0.key', 'facility_membership_changes')
+            ->assertJsonPath('items.0.count', 1)
+            ->assertJsonPath('items.0.url', route('doctor.practice.schedule'));
     }
 
     #[TestWith(['doctor.dashboard'])]

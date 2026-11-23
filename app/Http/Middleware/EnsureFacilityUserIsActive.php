@@ -25,11 +25,11 @@ class EnsureFacilityUserIsActive
             $request->session()->regenerateToken();
 
             if ($request->expectsJson()) {
-                return response()->json(['message' => 'تم تعطيل حسابك. تواصل مع إدارة المركز.'], 401);
+                return response()->json(['message' => __('تم تعطيل حسابك. تواصل مع إدارة المركز.')], 401);
             }
 
             return redirect()->route('facility.login')->withErrors([
-                'identity' => 'تم تعطيل حسابك. تواصل مع إدارة المركز.',
+                'identity' => __('تم تعطيل حسابك. تواصل مع إدارة المركز.'),
             ]);
         }
 

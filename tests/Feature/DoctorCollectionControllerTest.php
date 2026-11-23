@@ -34,7 +34,9 @@ class DoctorCollectionControllerTest extends TestCase
         $this->assertSame(10125, $payment->amount_minor);
         $this->assertSame('JOD', $payment->currency);
         $this->assertSame(2, $appointment->fresh()->revision);
-        $this->assertSame('payment_recorded', $appointment->events()->sole()->action);
+        $collectionEvent = $appointment->events()->sole();
+        $this->assertSame('payment_recorded', $collectionEvent->action);
+        $this->assertSame($appointment->doctor_id, $collectionEvent->actor_doctor_id);
         $appointment->refresh()->loadSum('payments as paid_minor', 'amount_minor');
         $this->assertSame('partial', $appointment->paymentStatus());
         $this->assertSame(10000, $appointment->remainingMinor());

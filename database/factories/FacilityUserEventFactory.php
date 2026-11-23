@@ -4,7 +4,6 @@ namespace Database\Factories;
 
 use App\Models\FacilityUser;
 use App\Models\FacilityUserEvent;
-use App\Models\FacilityUserEvent;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

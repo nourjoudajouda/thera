@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Facility;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Facility\Doctors\SaveFacilityDoctorScheduleExceptionRequest;
 use App\Http\Requests\Facility\Doctors\SaveFacilityDoctorScheduleRequest;
+use App\Models\Doctor;
 use App\Models\DoctorFacility;
 use App\Models\DoctorScheduleException;
+use App\Services\Scheduling\DoctorScheduleImpact;
 use App\Services\Scheduling\DoctorScheduleManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -17,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 class FacilityDoctorScheduleController extends Controller
 {
-    public function __construct(private DoctorScheduleManager $scheduleManager) {}
+    public function __construct(private DoctorScheduleManager $scheduleManager, private DoctorScheduleImpact $scheduleImpact) {}
 
     public function store(
         SaveFacilityDoctorScheduleRequest $request,
@@ -47,7 +49,7 @@ class FacilityDoctorScheduleController extends Controller
             $this->scheduleManager->assertNoDoctorConflicts($membership->doctor);
         });
 
-        return $this->respond($request, $doctorFacility, 'تم حفظ جدول الطبيب وسعة الحجز.');
+        return $this->respond($request, $doctorFacility, __('facility_doctors.the_doctor_schedule_and_booking_capacity_were'));
     }
 
     public function storeException(
@@ -56,7 +58,7 @@ class FacilityDoctorScheduleController extends Controller
     ): JsonResponse|RedirectResponse {
         $this->saveException($request, $doctorFacility);
 
-        return $this->respond($request, $doctorFacility, 'تمت إضافة استثناء الجدول.');
+        return $this->respond($request, $doctorFacility, __('facility_doctors.the_schedule_exception_was_added'));
     }
 
     public function updateException(
@@ -66,7 +68,7 @@ class FacilityDoctorScheduleController extends Controller
     ): JsonResponse|RedirectResponse {
         $this->saveException($request, $doctorFacility, $doctorScheduleException);
 
-        return $this->respond($request, $doctorFacility, 'تم تحديث استثناء الجدول.');
+        return $this->respond($request, $doctorFacility, __('facility_doctors.the_schedule_exception_was_updated'));
     }
 
     public function destroyException(
@@ -77,7 +79,7 @@ class FacilityDoctorScheduleController extends Controller
         $this->ensureOwnedException($request, $doctorFacility, $doctorScheduleException);
         $validated = $request->validate(
             ['revision' => ['required', 'integer', 'min:1']],
-            ['revision.*' => 'نسخة الجدول غير صالحة. حدّث الصفحة.'],
+            ['revision.*' => __('facility_doctors.the_schedule_revision_is_invalid_refresh_the')],
         );
 
         DB::transaction(function () use ($doctorFacility, $doctorScheduleException, $validated): void {
@@ -89,7 +91,7 @@ class FacilityDoctorScheduleController extends Controller
             $this->scheduleManager->assertNoDoctorConflicts($membership->doctor);
         });
 
-        return $this->respond($request, $doctorFacility, 'تم حذف الاستثناء وإعادة تطبيق الجدول الأسبوعي.');
+        return $this->respond($request, $doctorFacility, __('facility_doctors.the_exception_was_deleted_and_the_weekly'));
     }
 
     private function saveException(
@@ -103,7 +105,7 @@ class FacilityDoctorScheduleController extends Controller
 
             if (! $schedule) {
                 throw ValidationException::withMessages([
-                    'revision' => 'احفظ جدول الطبيب قبل إضافة الاستثناءات.',
+                    'revision' => __('facility_doctors.save_the_doctor_schedule_before_adding_exceptions'),
                 ]);
             }
 
@@ -120,7 +122,7 @@ class FacilityDoctorScheduleController extends Controller
 
             if ($duplicateExists) {
                 throw ValidationException::withMessages([
-                    'date' => 'يوجد استثناء لهذا التاريخ. عدّل الاستثناء الموجود بدلًا من إضافته مرتين.',
+                    'date' => __('facility_doctors.an_exception_already_exists_for_this_date'),
                 ]);
             }
 
@@ -151,6 +153,8 @@ class FacilityDoctorScheduleController extends Controller
 
     private function configurableMembership(int $membershipId): DoctorFacility
     {
+        $doctorId = DoctorFacility::query()->findOrFail($membershipId)->doctor_id;
+        Doctor::query()->lockForUpdate()->findOrFail($doctorId);
         $membership = DoctorFacility::query()
             ->with(['doctor', 'facility'])
             ->lockForUpdate()
@@ -159,7 +163,7 @@ class FacilityDoctorScheduleController extends Controller
         if (! in_array($membership->membership_status, [DoctorFacility::STATUS_ACTIVE, DoctorFacility::STATUS_SUSPENDED], true)
             || ! $membership->facility->is_active) {
             throw ValidationException::withMessages([
-                'membership' => 'يمكن إعداد الجدول بعد قبول الطبيب، ويجب أن يكون المركز نشطًا.',
+                'membership' => __('facility_doctors.the_schedule_can_be_configured_after_the'),
             ]);
         }
 
@@ -176,7 +180,7 @@ class FacilityDoctorScheduleController extends Controller
             || $membership->doctor->verification_status !== 'verified'
             || ! $membership->facility->bookings_enabled) {
             throw ValidationException::withMessages([
-                'is_active' => 'تفعيل الجدول يتطلب عضوية نشطة وطبيبًا موثقًا وتفعيل حجوزات المركز. يمكنك حفظه متوقفًا مؤقتًا.',
+                'is_active' => __('facility_doctors.activating_the_schedule_requires_an_active_membership'),
             ]);
         }
     }
@@ -186,11 +190,14 @@ class FacilityDoctorScheduleController extends Controller
         DoctorFacility $membership,
         DoctorScheduleException $exception,
     ): void {
+        $facilityUser = $request->user('facility');
+
         abort_unless(
-            $membership->facility_id === $request->user('facility')?->facility_id
+            $membership->facility_id === $facilityUser?->facility_id
             && $exception->doctorSchedule->doctor_facility_id === $membership->id,
             404,
         );
+        abort_unless($facilityUser?->canManageFacilitySchedules(), 403);
     }
 
     private function respond(
@@ -199,9 +206,13 @@ class FacilityDoctorScheduleController extends Controller
         string $message,
     ): JsonResponse|RedirectResponse {
         $url = route('facility.doctors.show', ['doctorFacility' => $membership, 'tab' => 'schedule']);
+        $affectedCount = $this->scheduleImpact->appointments($membership)->count();
+        if ($affectedCount > 0) {
+            $message .= ' '.__('يوجد :count موعدًا متأثرًا. راجع قائمة المواعيد المتأثرة لمعالجتها.', ['count' => $affectedCount]);
+        }
 
         return $request->expectsJson()
-            ? response()->json(['message' => $message, 'refresh' => true, 'url' => $url])
+            ? response()->json(['message' => $message, 'refresh' => true, 'url' => $url, 'affected_count' => $affectedCount])
             : redirect()->to($url)->with('status', $message);
     }
 }

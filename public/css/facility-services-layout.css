@@ -1,0 +1,9 @@
+.fsv-filters {
+    grid-template-columns: var(--fsv-filter-columns);
+}
+
+@media (max-width: 760px) {
+    .fsv-filters {
+        grid-template-columns: 1fr;
+    }
+}

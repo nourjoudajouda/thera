@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendPatientPush;
 use App\Models\Admin;
 use App\Models\DoctorAppointment;
 use App\Models\DoctorPatient;
 use App\Models\DoctorPrescription;
 use App\Models\DoctorService;
 use App\Models\DoctorVisit;
+use App\Models\NotificationDelivery;
 use App\Models\Patient;
 use App\Models\PatientDelegation;
 use App\Models\PatientDevice;
@@ -18,6 +20,7 @@ use App\Services\PatientPushSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\TestCase;
 
 class PatientEngagementTest extends TestCase
@@ -42,6 +45,25 @@ class PatientEngagementTest extends TestCase
         $this->getJson('/api/v1/notifications')->assertOk()->assertJsonCount(0, 'data');
         $this->postJson('/api/v1/notifications/'.$id.'/read')->assertNotFound();
         $this->actingAs($patient->user, 'sanctum')->getJson('/api/v1/notifications')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_development_sms_is_redirected_to_the_safe_number_and_logged_without_external_delivery(): void
+    {
+        config()->set('patient.sms.test_mode', true);
+        config()->set('patient.sms.test_recipient', '+15005550006');
+        config()->set('patient.fcm_project', null);
+        config()->set('patient.fcm_service_account', null);
+        $patient = Patient::factory()->bookable()->create(['phone' => '+970599123456']);
+
+        app(PatientNotificationPublisher::class)->publish($patient, 'appointment_updated', 'appointment', 99, 'sms-test');
+
+        $notification = PatientNotification::sole();
+        $delivery = NotificationDelivery::query()->whereBelongsTo($notification)->where('channel', 'sms')->sole();
+        $this->assertSame('development-log', $delivery->provider);
+        $this->assertSame('skipped', $delivery->status);
+        $this->assertSame(1, $delivery->attempts);
+        $this->assertStringContainsString('+15005550006', $delivery->last_error);
+        $this->assertStringNotContainsString('+970599123456', $delivery->last_error);
     }
 
     public function test_reminders_do_not_modify_prescriptions_and_cannot_cross_patient_files(): void
@@ -93,13 +115,53 @@ class PatientEngagementTest extends TestCase
             $n = PatientNotification::create(['patient_id' => $patient->id, 'user_id' => $patient->user_id, 'kind' => 'medical_document', 'event_key' => 'test-message', 'target_type' => 'prescription', 'target_id' => 99]);
             app(PatientPushSender::class)->send($n);
             $this->assertSame('sent', $n->fresh()->push_state);
+            $delivery = NotificationDelivery::whereBelongsTo($n)->sole();
+            $this->assertSame('push', $delivery->channel);
+            $this->assertSame('firebase', $delivery->provider);
+            $this->assertSame('sent', $delivery->status);
+            $this->assertSame(1, $delivery->attempts);
+            $this->assertNotNull($delivery->sent_at);
+            $this->assertSame('sent', $delivery->provider_message_id);
             Http::assertSent(fn ($request) => $request['message']['data'] === ['notification_id' => (string) $n->id] && ! str_contains(json_encode($request->data()), $patient->name));
             $patient->update(['is_active' => false]);
             app(PatientPushSender::class)->send($n);
             $this->assertSame('skipped', $n->fresh()->push_state);
+            $this->assertSame('skipped', $delivery->fresh()->status);
+            $this->assertSame(2, $delivery->fresh()->attempts);
             Http::assertSentCount(1);
         } finally {
             unlink($file);
         }
+    }
+
+    public function test_terminal_firebase_failure_is_recorded_without_exposing_credentials_or_device_tokens(): void
+    {
+        $patient = Patient::factory()->bookable()->create();
+        $notification = PatientNotification::create([
+            'patient_id' => $patient->id,
+            'user_id' => $patient->user_id,
+            'kind' => 'appointment_updated',
+            'event_key' => 'failed-push',
+            'target_type' => 'appointment',
+            'target_id' => 77,
+        ]);
+        NotificationDelivery::create([
+            'patient_notification_id' => $notification->id,
+            'channel' => 'push',
+            'provider' => 'firebase',
+            'recipient_type' => 'patient_user',
+            'recipient_id' => $patient->user_id,
+            'status' => 'processing',
+            'attempts' => 3,
+        ]);
+
+        (new SendPatientPush($notification->id))->failed(new RuntimeException('FCM delivery failed with HTTP 503'));
+
+        $this->assertSame('failed', $notification->fresh()->push_state);
+        $delivery = NotificationDelivery::whereBelongsTo($notification)->sole();
+        $this->assertSame('failed', $delivery->status);
+        $this->assertSame('FCM delivery failed with HTTP 503', $delivery->last_error);
+        $this->assertNotNull($delivery->failed_at);
+        $this->assertStringNotContainsString('private_key', $delivery->last_error);
     }
 }

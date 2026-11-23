@@ -59,17 +59,18 @@
 
         const dialog = select.closest('.modal, .offcanvas, [role="dialog"]');
         const placeholder = placeholderFor(select);
+        const isEnglish = document.documentElement.lang === 'en';
 
         field.select2({
-            dir: 'rtl',
+            dir: document.documentElement.dir || 'rtl',
             width: '100%',
             minimumResultsForSearch: 0,
             dropdownParent: window.jQuery(dialog || document.body),
             ...(placeholder ? { placeholder } : {}),
             language: {
-                noResults: () => 'لا توجد نتائج مطابقة',
-                searching: () => 'جارٍ البحث...',
-                inputTooShort: () => 'اكتب للبحث',
+                noResults: () => isEnglish ? 'No matching results' : 'لا توجد نتائج مطابقة',
+                searching: () => isEnglish ? 'Searching...' : 'جارٍ البحث...',
+                inputTooShort: () => isEnglish ? 'Type to search' : 'اكتب للبحث',
             },
         });
     };

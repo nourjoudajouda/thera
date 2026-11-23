@@ -9,6 +9,9 @@ use App\Models\DoctorFacility;
 use App\Models\DoctorSchedule;
 use App\Models\FacilityDoctorInvitation;
 use App\Models\FacilityUser;
+use App\Services\Facility\DoctorFacilityTerminationService;
+use App\Services\Facility\FacilityAuditRecorder;
+use App\Services\Scheduling\DoctorScheduleImpact;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +32,7 @@ class FacilityDoctorController extends Controller
             ->whereNot('membership_status', DoctorFacility::STATUS_REJECTED)
             ->with([
                 'doctor:id,name,email,phone,verification_status',
-                'doctor.primarySpecialtyAssignment.specialty:id,name_ar',
+                'doctor.primarySpecialtyAssignment.specialty:id,name_ar,name_en',
                 'schedule:id,doctor_facility_id,daily_capacity,is_active',
             ])
             ->withCount([
@@ -39,7 +42,7 @@ class FacilityDoctorController extends Controller
             ->get();
         $invitations = $facility->doctorInvitations()
             ->whereNot('status', FacilityDoctorInvitation::STATUS_ACCEPTED)
-            ->with(['doctor:id,name,email,verification_status', 'specialty:id,name_ar'])
+            ->with(['doctor:id,name,email,verification_status', 'specialty:id,name_ar,name_en'])
             ->latest()
             ->get();
         $pendingInvitations = $invitations->where('status', FacilityDoctorInvitation::STATUS_PENDING);
@@ -49,11 +52,11 @@ class FacilityDoctorController extends Controller
             ->whereNotIn('id', $memberships->pluck('doctor_id'))
             ->whereNotIn('id', $pendingInvitationDoctorIds)
             ->whereNotIn('email', $pendingInvitationEmails)
-            ->with('primarySpecialtyAssignment.specialty:id,name_ar')
+            ->with('primarySpecialtyAssignment.specialty:id,name_ar,name_en')
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'verification_status']);
         $facilitySpecialties = $facility->specialtyAssignments()
-            ->with('specialty:id,name_ar')
+            ->with('specialty:id,name_ar,name_en')
             ->get()
             ->pluck('specialty')
             ->sortBy('name_ar')
@@ -82,17 +85,21 @@ class FacilityDoctorController extends Controller
         ))->header('Cache-Control', 'private, no-store');
     }
 
-    public function show(Request $request, DoctorFacility $doctorFacility): Response
-    {
+    public function show(
+        Request $request,
+        DoctorFacility $doctorFacility,
+        DoctorFacilityTerminationService $terminationService,
+        DoctorScheduleImpact $scheduleImpact,
+    ): Response {
         $this->ensureMembershipBelongsToFacility($request, $doctorFacility);
 
         $doctorFacility->load([
             'doctor:id,name,email,phone,verification_status',
-            'doctor.primarySpecialtyAssignment.specialty:id,name_ar',
+            'doctor.primarySpecialtyAssignment.specialty:id,name_ar,name_en',
             'facility:id,name,is_active,bookings_enabled',
-            'specialty:id,name_ar',
+            'specialty:id,name_ar,name_en',
             'services' => fn ($query) => $query
-                ->with('facilityService.specialty:id,name_ar')
+                ->with('facilityService.specialty:id,name_ar,name_en')
                 ->latest('updated_at'),
             'schedule' => fn ($query) => $query->with([
                 'exceptions' => fn ($exceptionQuery) => $exceptionQuery->orderBy('date'),
@@ -108,7 +115,7 @@ class FacilityDoctorController extends Controller
             ->pluck('facility_service_id')
             ->filter();
         $catalogServices = $doctorFacility->facility->services()
-            ->with('specialty:id,name_ar')
+            ->with('specialty:id,name_ar,name_en')
             ->where('is_active', true)
             ->when($specialty, fn ($query) => $query->where('specialty_id', $specialty->id))
             ->when(! $specialty, fn ($query) => $query->whereRaw('1 = 0'))
@@ -136,6 +143,10 @@ class FacilityDoctorController extends Controller
             'facilityUser' => $facilityUser,
             'facility' => $doctorFacility->facility,
             'membership' => $doctorFacility,
+            'scheduleImpact' => $tab === 'schedule' && $facilityUser?->canManageFacilitySchedules()
+                ? $scheduleImpact->appointments($doctorFacility) : collect(),
+            'scheduleFinancialReviews' => $tab === 'schedule' && $facilityUser?->canManageFacilitySchedules()
+                ? $scheduleImpact->financialReviews($doctorFacility) : collect(),
             'specialty' => $specialty,
             'catalogServices' => $catalogServices,
             'tab' => $tab,
@@ -163,21 +174,33 @@ class FacilityDoctorController extends Controller
                     ->count() ?? 0,
             ],
             'canEditSchedule' => in_array($doctorFacility->membership_status, [DoctorFacility::STATUS_ACTIVE, DoctorFacility::STATUS_SUSPENDED], true)
-                && $doctorFacility->facility->is_active,
+                && $doctorFacility->facility->is_active
+                && $facilityUser instanceof FacilityUser
+                && $facilityUser->canManageFacilitySchedules(),
             'canActivateServices' => $doctorFacility->membership_status === DoctorFacility::STATUS_ACTIVE
+                && $doctorFacility->acceptsBookingsOn($today)
                 && $doctorFacility->doctor->verification_status === 'verified'
                 && $doctorFacility->facility->is_active
                 && $doctorFacility->facility->bookings_enabled,
+            'terminationImpact' => $terminationService->impact($doctorFacility, $today),
         ])->header('Cache-Control', 'private, no-store');
     }
 
     public function update(
         UpdateFacilityDoctorMembershipRequest $request,
         DoctorFacility $doctorFacility,
+        FacilityAuditRecorder $auditRecorder,
     ): JsonResponse|RedirectResponse {
-        $this->ensureMembershipBelongsToFacility($request, $doctorFacility);
+        $this->ensureMembershipCanBeManaged($request, $doctorFacility);
+
+        if ($doctorFacility->membership_status === DoctorFacility::STATUS_ENDED) {
+            throw ValidationException::withMessages([
+                'membership' => __('facility.doctors.backend.ended'),
+            ]);
+        }
 
         $data = $request->validated();
+        $before = $doctorFacility->only(['role', 'membership_status', 'is_public']);
         $doctorFacility->update([
             'role' => $data['role'],
             'membership_status' => $data['membership_status'],
@@ -186,31 +209,55 @@ class FacilityDoctorController extends Controller
                 : false,
             'rejection_reason' => null,
         ]);
+        $doctorFacility->loadMissing('doctor:id,name');
+        $auditRecorder->record(
+            $doctorFacility->facility_id,
+            $request->user('facility'),
+            'doctor_membership_updated',
+            'doctor_membership',
+            $doctorFacility->id,
+            $doctorFacility->doctor->name,
+            $before,
+            $doctorFacility->fresh()->only(['role', 'membership_status', 'is_public']),
+        );
 
         $url = ($data['context'] ?? null) === 'summary'
             ? route('facility.doctors.show', ['doctorFacility' => $doctorFacility, 'tab' => 'summary'])
             : route('facility.doctors.index');
 
-        return $this->respond($request, 'تم تحديث عضوية الطبيب.', $url);
+        return $this->respond($request, __('facility.doctors.backend.updated'), $url);
     }
 
-    public function destroy(Request $request, DoctorFacility $doctorFacility): JsonResponse|RedirectResponse
+    public function destroy(Request $request, DoctorFacility $doctorFacility, FacilityAuditRecorder $auditRecorder): JsonResponse|RedirectResponse
     {
-        $this->ensureMembershipBelongsToFacility($request, $doctorFacility);
+        $this->ensureMembershipCanBeManaged($request, $doctorFacility);
 
         if ($doctorFacility->membership_status !== DoctorFacility::STATUS_PENDING) {
             throw ValidationException::withMessages([
-                'membership' => 'يمكن رفض طلبات العضوية المعلّقة فقط. أوقف العضوية النشطة مؤقتًا من نافذة التعديل.',
+                'membership' => __('facility.doctors.backend.pending_only'),
             ]);
         }
 
+        $before = $doctorFacility->only(['role', 'membership_status', 'is_public', 'rejection_reason']);
         $doctorFacility->update([
             'membership_status' => DoctorFacility::STATUS_REJECTED,
             'is_public' => false,
-            'rejection_reason' => 'رُفض طلب الارتباط من إدارة المركز.',
+            'rejection_reason' => __('facility.doctors.backend.rejection_reason'),
         ]);
+        $doctorFacility->loadMissing('doctor:id,name');
+        $auditRecorder->record(
+            $doctorFacility->facility_id,
+            $request->user('facility'),
+            'doctor_membership_rejected',
+            'doctor_membership',
+            $doctorFacility->id,
+            $doctorFacility->doctor->name,
+            $before,
+            $doctorFacility->fresh()->only(['role', 'membership_status', 'is_public', 'rejection_reason']),
+            $doctorFacility->rejection_reason,
+        );
 
-        return $this->respond($request, 'تم رفض طلب العضوية مع الاحتفاظ بسجله.');
+        return $this->respond($request, __('facility.doctors.backend.rejected'));
     }
 
     private function ensureMembershipBelongsToFacility(Request $request, DoctorFacility $doctorFacility): void
@@ -219,6 +266,12 @@ class FacilityDoctorController extends Controller
             $doctorFacility->facility_id === $request->user('facility')?->facility_id,
             404,
         );
+    }
+
+    private function ensureMembershipCanBeManaged(Request $request, DoctorFacility $doctorFacility): void
+    {
+        abort_unless($request->user('facility')?->canManageFacilityDoctors(), 403);
+        $this->ensureMembershipBelongsToFacility($request, $doctorFacility);
     }
 
     private function respond(Request $request, string $message, ?string $url = null): JsonResponse|RedirectResponse

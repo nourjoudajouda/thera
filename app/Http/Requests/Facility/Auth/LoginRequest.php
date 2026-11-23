@@ -48,7 +48,7 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'identity' => 'بيانات تسجيل الدخول غير صحيحة أو الحساب غير نشط.',
+                'identity' => __('بيانات تسجيل الدخول غير صحيحة أو الحساب غير نشط.'),
             ]);
         }
 
@@ -64,7 +64,7 @@ class LoginRequest extends FormRequest
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'identity' => "محاولات كثيرة جدًا. حاول مجددًا بعد {$seconds} ثانية.",
+            'identity' => __('محاولات كثيرة جدًا. حاول مجددًا بعد :seconds ثانية.', ['seconds' => $seconds]),
         ]);
     }
 

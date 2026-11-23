@@ -1,5 +1,7 @@
 (() => {
     'use strict';
+    const t = (text, values = {}) => window.facilityText?.(text, values) ?? text;
+
 
     const closeModal = modal => {
         if (!modal) {
@@ -31,7 +33,7 @@
         form.reset();
         form.action = form.dataset.storeAction;
         document.getElementById('facility-service-method').disabled = true;
-        document.getElementById('service-modal-title').textContent = 'إضافة خدمة طبية';
+        document.getElementById('service-modal-title').textContent = t('إضافة خدمة طبية');
         document.getElementById('service-duration').value = '30';
         document.getElementById('service-active').checked = true;
         window.jQuery?.('#service-specialty, #service-duration').trigger('change.select2');
@@ -46,7 +48,7 @@
 
         form.action = button.dataset.action;
         document.getElementById('facility-service-method').disabled = false;
-        document.getElementById('service-modal-title').textContent = 'تعديل خدمة طبية';
+        document.getElementById('service-modal-title').textContent = t('تعديل خدمة طبية');
         document.getElementById('service-name').value = button.dataset.name;
         document.getElementById('service-specialty').value = button.dataset.specialty;
         document.getElementById('service-duration').value = button.dataset.duration;

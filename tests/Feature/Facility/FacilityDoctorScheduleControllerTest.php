@@ -17,6 +17,26 @@ class FacilityDoctorScheduleControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_english_schedule_validation_conflicts_and_save_messages_are_localized(): void
+    {
+        [$owner, $membership, $service] = $this->scenario();
+        $payload = ['revision' => 0, 'daily_capacity' => 8, 'is_active' => true, 'periods' => [$this->period($service)]];
+
+        $this->actingAs($owner, 'facility')->withSession(['facility_locale' => 'en'])
+            ->postJson(route('facility.doctors.schedule.store', $membership), [...$payload, 'daily_capacity' => -1])
+            ->assertUnprocessable()->assertJsonPath('errors.daily_capacity.0', 'Daily capacity must be at least zero.');
+
+        $this->postJson(route('facility.doctors.schedule.store', $membership), [...$payload, 'periods' => [$this->period($service), $this->period($service)]])
+            ->assertUnprocessable()->assertJsonPath('errors.periods.0', 'Two periods on the same day cannot overlap.');
+
+        $this->assertDatabaseMissing('doctor_schedules', ['doctor_facility_id' => $membership->id]);
+
+        $this->postJson(route('facility.doctors.schedule.store', $membership), $payload)
+            ->assertOk()->assertJsonPath('message', 'The doctor schedule and booking capacity were saved.');
+
+        $this->assertSame([$this->period($service)], $membership->schedule()->sole()->periods);
+    }
+
     public function test_schedule_tab_shows_only_the_selected_membership_schedule(): void
     {
         [$facilityUser, $membership, $service] = $this->scenario();

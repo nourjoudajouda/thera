@@ -4,7 +4,9 @@ namespace Tests\Feature\Facility;
 
 use App\Models\Doctor;
 use App\Models\DoctorFacility;
+use App\Models\DoctorFacilityStaffAuthorization;
 use App\Models\DoctorSchedule;
+use App\Models\DoctorScheduleException;
 use App\Models\DoctorService;
 use App\Models\Facility;
 use App\Models\FacilityDoctorInvitation;
@@ -18,10 +20,124 @@ class FacilityDoctorControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_receptionist_cannot_update_or_reject_a_doctor_membership_by_direct_request(): void
+    {
+        $owner = FacilityUser::factory()->create(['role' => 'owner']);
+        $receptionist = FacilityUser::factory()->create([
+            'facility_id' => $owner->facility_id,
+            'role' => 'receptionist',
+        ]);
+        $membership = DoctorFacility::factory()->create([
+            'facility_id' => $owner->facility_id,
+            'role' => 'طبيب معالج',
+            'membership_status' => DoctorFacility::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($receptionist, 'facility')
+            ->patchJson(route('facility.doctors.update', $membership), [
+                'role' => 'طبيب زائر',
+                'membership_status' => DoctorFacility::STATUS_ACTIVE,
+            ])
+            ->assertForbidden();
+
+        $this->deleteJson(route('facility.doctors.destroy', $membership))
+            ->assertForbidden();
+
+        $membership->refresh();
+        $this->assertSame('طبيب معالج', $membership->role);
+        $this->assertSame(DoctorFacility::STATUS_PENDING, $membership->membership_status);
+    }
+
     public function test_doctors_page_requires_facility_authentication(): void
     {
         $this->get(route('facility.doctors.index'))
             ->assertRedirect(route('facility.login'));
+    }
+
+    public function test_english_membership_tabs_translate_content_and_preserve_role_values(): void
+    {
+        $owner = FacilityUser::factory()->create();
+        $specialty = Specialty::factory()->create(['name_ar' => 'طب القلب', 'name_en' => 'Cardiology']);
+        $membership = DoctorFacility::factory()->create([
+            'facility_id' => $owner->facility_id,
+            'specialty_id' => $specialty->id,
+            'role' => 'طبيب معالج',
+        ]);
+        $service = DoctorService::factory()->create(['doctor_facility_id' => $membership->id]);
+        DoctorSchedule::factory()->create(['doctor_facility_id' => $membership->id, 'periods' => [
+            ['weekday' => 0, 'start' => '09:00', 'end' => '12:00', 'breaks' => [], 'service_ids' => [$service->id]],
+        ]]);
+        DoctorScheduleException::factory()->create([
+            'doctor_schedule_id' => $membership->schedule->id,
+            'date' => now()->addDay()->toDateString(),
+            'type' => 'leave',
+        ]);
+        DoctorFacilityStaffAuthorization::factory()->create(['doctor_facility_id' => $membership->id]);
+
+        foreach ([
+            'summary' => ['Center membership information', 'End doctor relationship with center'],
+            'services' => ['Services and prices at the center', 'Link service to doctor'],
+            'schedule' => ['Weekly working schedule', 'Sunday', 'Leave', 'Save exception'],
+            'staff' => ['Staff authorized to manage appointments', 'View appointments', 'Receptionist'],
+        ] as $tab => $labels) {
+            $response = $this->actingAs($owner, 'facility')
+                ->withSession(['facility_locale' => 'en'])
+                ->get(route('facility.doctors.show', ['doctorFacility' => $membership, 'tab' => $tab]), ['X-Requested-With' => 'XMLHttpRequest'])
+                ->assertOk()
+                ->assertSee('<html lang="en" dir="ltr">', false)
+                ->assertSee('Doctor membership details')
+                ->assertSee('Cardiology')
+                ->assertSee('Treating doctor')
+                ->assertDontSee('facility_doctors.')
+                ->assertDontSee('تفاصيل عضوية الطبيب');
+
+            foreach ($labels as $label) {
+                $response->assertSee($label);
+            }
+
+            if ($tab === 'summary') {
+                $response->assertSee('value="طبيب معالج" selected', false);
+            }
+        }
+    }
+
+    public function test_english_locale_translates_the_doctor_list_specialties_roles_and_dialogs(): void
+    {
+        $facilityUser = FacilityUser::factory()->create();
+        $specialty = Specialty::factory()->create(['name_ar' => 'طب القلب', 'name_en' => 'Cardiology']);
+        FacilitySpecialty::factory()->create(['facility_id' => $facilityUser->facility_id, 'specialty_id' => $specialty->id]);
+        DoctorFacility::factory()->create(['facility_id' => $facilityUser->facility_id, 'role' => 'طبيب معالج']);
+
+        $this->actingAs($facilityUser, 'facility')
+            ->withSession(['facility_locale' => 'en'])
+            ->get(route('facility.doctors.index'))
+            ->assertOk()
+            ->assertSee('<html lang="en" dir="ltr">', false)
+            ->assertSee('Doctors at the center')
+            ->assertSee('Cardiology')
+            ->assertSee('Treating doctor')
+            ->assertSee('Invite a doctor to join')
+            ->assertSee('Edit doctor membership')
+            ->assertDontSee('الأطباء داخل المركز');
+    }
+
+    public function test_english_locale_returns_translated_membership_validation_and_success_messages(): void
+    {
+        $facilityUser = FacilityUser::factory()->create();
+        $membership = DoctorFacility::factory()->create(['facility_id' => $facilityUser->facility_id]);
+
+        $this->actingAs($facilityUser, 'facility')
+            ->withSession(['facility_locale' => 'en'])
+            ->patchJson(route('facility.doctors.update', $membership), ['role' => 'invalid', 'membership_status' => 'invalid'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.role.0', 'The selected doctor role is invalid.')
+            ->assertJsonPath('errors.membership_status.0', 'The selected membership status is invalid.');
+
+        $this->patchJson(route('facility.doctors.update', $membership), ['role' => 'طبيب زائر', 'membership_status' => 'suspended'])
+            ->assertOk()
+            ->assertJsonPath('message', 'The doctor membership was updated.');
+
+        $this->assertDatabaseHas('doctor_facilities', ['id' => $membership->id, 'role' => 'طبيب زائر', 'membership_status' => 'suspended']);
     }
 
     public function test_doctors_page_shows_only_the_authenticated_facility_records(): void
@@ -110,6 +226,12 @@ class FacilityDoctorControllerTest extends TestCase
             'role' => 'طبيب زائر',
             'membership_status' => DoctorFacility::STATUS_SUSPENDED,
             'is_public' => false,
+        ]);
+        $this->assertDatabaseHas('facility_administrative_events', [
+            'facility_id' => $facilityUser->facility_id,
+            'actor_facility_user_id' => $facilityUser->id,
+            'action' => 'doctor_membership_updated',
+            'subject_id' => $membership->id,
         ]);
     }
 

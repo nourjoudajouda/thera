@@ -40,6 +40,12 @@ Route::prefix('doctor')->name('doctor.')->group(function (): void {
         Route::post('login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
         Route::get('register', [RegisteredDoctorController::class, 'create'])->name('register');
         Route::post('register', [RegisteredDoctorController::class, 'store'])->name('register.store');
+        Route::get('invitations/{facilityDoctorInvitation}/register', [RegisteredDoctorController::class, 'createFromInvitation'])
+            ->middleware('signed')
+            ->name('invitation-register');
+        Route::post('invitations/{facilityDoctorInvitation}/register', [RegisteredDoctorController::class, 'storeFromInvitation'])
+            ->middleware(['signed', 'throttle:5,1'])
+            ->name('invitation-register.store');
         Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
         Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
             ->middleware('throttle:5,1')

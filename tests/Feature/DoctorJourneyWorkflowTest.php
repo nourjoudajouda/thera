@@ -33,7 +33,7 @@ class DoctorJourneyWorkflowTest extends TestCase
         DoctorSchedule::factory()->create(['doctor_facility_id' => $membership->id, 'periods' => [['weekday' => 6, 'start' => '09:00', 'end' => '13:00', 'breaks' => [], 'service_ids' => [$service->id]]]]);
         $this->actingAs($membership->doctor->fresh(), 'doctor');
 
-        $this->postJson(route('doctor.appointments.store'), ['doctor_service_id' => $service->id, 'date' => '2026-10-31', 'time' => '09:00', 'patient_mode' => 'new', 'patient_name' => 'مريم خليل', 'patient_phone' => '+962790111333', 'request_key' => (string) Str::uuid()])->assertOk();
+        $this->postJson(route('doctor.appointments.store'), ['doctor_service_id' => $service->id, 'date' => '2026-10-31', 'time' => '09:00', 'patient_mode' => 'new_thera', 'patient_name' => 'مريم خليل', 'patient_phone' => '+962790111333', 'patient_email' => 'maryam@example.test', 'request_key' => (string) Str::uuid()])->assertOk();
         $appointment = DoctorAppointment::sole();
         $patient = DoctorPatient::sole();
         $this->assertSame($patient->id, $appointment->doctor_patient_id);

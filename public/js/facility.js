@@ -1,7 +1,40 @@
 (() => {
     'use strict';
 
+
     const root = document.documentElement;
+    const languageToggle = document.getElementById('facility-language-toggle');
+
+    languageToggle?.addEventListener('click', async () => {
+        languageToggle.disabled = true;
+        languageToggle.setAttribute('aria-busy', 'true');
+
+        try {
+            const response = await fetch(languageToggle.dataset.languageUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': languageToggle.dataset.csrfToken,
+                },
+                body: JSON.stringify({ locale: languageToggle.dataset.targetLocale }),
+            });
+
+            if (!response.ok) {
+                throw new Error(languageToggle.dataset.languageError);
+            }
+
+            const data = await response.json();
+            root.lang = data.locale;
+            root.dir = data.direction;
+            window.location.reload();
+        } catch (error) {
+            window.alert(error.message || languageToggle.dataset.languageError);
+            languageToggle.disabled = false;
+            languageToggle.removeAttribute('aria-busy');
+        }
+    });
     const markMaterialSymbolsReady = fonts => {
         if (!Array.isArray(fonts) || fonts.length > 0) {
             root.classList.add('material-symbols-ready');
@@ -90,6 +123,9 @@
     const notificationsMenu = document.getElementById('facility-notifications-menu');
     const notificationsList = document.getElementById('facility-notifications-list');
     const notificationsDot = document.getElementById('facility-notifications-dot');
+    const notificationsCount = document.getElementById('facility-notifications-count');
+    const notificationsReadAll = document.querySelector('[data-facility-notifications-read-all]');
+    const notificationsRoot = document.querySelector('[data-facility-notifications-root]');
 
     const notificationText = (tag, text) => {
         const node = document.createElement(tag);
@@ -107,12 +143,29 @@
         notificationsToggle.setAttribute('aria-expanded', String(isOpen));
     };
 
-    const markNotificationsRead = async () => {
-        if (!notificationsToggle?.dataset.readUrl) {
+    const setUnreadTotal = total => {
+        const value = Number(total) || 0;
+
+        if (notificationsDot) {
+            notificationsDot.hidden = value === 0;
+        }
+
+        if (notificationsCount) {
+            notificationsCount.hidden = value === 0;
+            notificationsCount.textContent = value > 99 ? '99+' : String(value);
+        }
+
+        if (notificationsReadAll) {
+            notificationsReadAll.hidden = value === 0;
+        }
+    };
+
+    const postNotificationAction = async url => {
+        if (!url) {
             return;
         }
 
-        const response = await fetch(notificationsToggle.dataset.readUrl, {
+        const response = await fetch(url, {
             method: 'POST',
             credentials: 'same-origin',
             headers: {
@@ -123,12 +176,20 @@
             body: '{}',
         });
 
-        if (response.ok && notificationsDot) {
-            notificationsDot.hidden = true;
+        if (!response.ok) {
+            throw new Error(notificationsRoot?.dataset.updateError);
         }
+
+        return response.json();
     };
 
-    const loadNotifications = async ({ markRead = false } = {}) => {
+    const markNotificationsRead = async () => {
+        const data = await postNotificationAction(notificationsToggle?.dataset.readUrl);
+        setUnreadTotal(data?.unread_total || 0);
+        await loadNotifications();
+    };
+
+    const loadNotifications = async () => {
         if (!notificationsToggle?.dataset.notificationsUrl || !notificationsList) {
             return;
         }
@@ -141,14 +202,14 @@
             });
 
             if (!response.ok || response.redirected) {
-                throw new Error('تعذر تحميل الإشعارات.');
+                throw new Error(notificationsRoot?.dataset.loadError);
             }
 
             const data = await response.json();
             notificationsList.replaceChildren();
 
             if (!data.items.length) {
-                notificationsList.append(notificationText('p', 'لا توجد تحديثات جديدة على دعوات الأطباء.'));
+                notificationsList.append(notificationText('p', notificationsRoot?.dataset.emptyMessage));
             }
 
             data.items.forEach(item => {
@@ -161,21 +222,16 @@
                 const link = document.createElement('a');
                 link.href = url;
                 link.className = `is-${item.tone}${item.read ? '' : ' is-unread'}`;
+                link.dataset.readUrl = item.read_url || '';
                 const icon = notificationText('span', item.icon);
                 icon.className = 'material-symbols-outlined';
                 const copy = document.createElement('span');
-                copy.append(notificationText('strong', item.label), notificationText('small', item.time));
+                copy.append(notificationText('strong', item.label), notificationText('small', `${item.category_label} · ${item.time}`));
                 link.append(icon, copy);
                 notificationsList.append(link);
             });
 
-            if (notificationsDot) {
-                notificationsDot.hidden = data.unread_total === 0;
-            }
-
-            if (markRead && data.unread_total > 0) {
-                await markNotificationsRead();
-            }
+            setUnreadTotal(data.unread_total);
         } catch (error) {
             notificationsList.replaceChildren(notificationText('p', error.message));
         }
@@ -188,10 +244,32 @@
 
         if (shouldOpen) {
             setAccountMenuOpen(false);
-            await loadNotifications({ markRead: true });
+            await loadNotifications();
         }
     });
-    notificationsMenu?.addEventListener('click', event => event.stopPropagation());
+    notificationsMenu?.addEventListener('click', async event => {
+        event.stopPropagation();
+        const link = event.target.closest('a[data-read-url]');
+
+        if (!link?.dataset.readUrl) {
+            return;
+        }
+
+        event.preventDefault();
+        try {
+            await postNotificationAction(link.dataset.readUrl);
+        } finally {
+            window.location.assign(link.href);
+        }
+    });
+    notificationsReadAll?.addEventListener('click', async event => {
+        event.stopPropagation();
+        try {
+            await markNotificationsRead();
+        } catch (error) {
+            window.TheraAlerts?.error(error.message).catch(() => {});
+        }
+    });
     document.addEventListener('click', () => setNotificationsOpen(false));
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
@@ -201,6 +279,7 @@
 
     loadNotifications();
     window.setInterval(loadNotifications, 60000);
+    window.FacilityNotifications = { refresh: loadNotifications };
 
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-password-toggle]');
@@ -217,7 +296,9 @@
 
         const shouldShow = input.type === 'password';
         input.type = shouldShow ? 'text' : 'password';
-        button.setAttribute('aria-label', shouldShow ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور');
+        button.setAttribute('aria-label', shouldShow
+            ? (document.documentElement.lang === 'en' ? 'Hide password' : 'إخفاء كلمة المرور')
+            : (document.documentElement.lang === 'en' ? 'Show password' : 'إظهار كلمة المرور'));
 
         const icon = button.querySelector('.material-symbols-outlined');
         if (icon) {

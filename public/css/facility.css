@@ -86,16 +86,20 @@
     font-weight: 800;
 }
 
-.rs-stat-ic {
+.rs-stat .rs-stat-ic {
     display: grid;
     width: 37px;
     height: 37px;
     flex: 0 0 37px;
+    align-content: center;
+    justify-content: center;
     place-items: center;
     border: 1px solid;
     border-radius: 10px;
     background: rgb(255 255 255 / 88%);
+    padding: 0;
     font-size: 21px;
+    line-height: 1;
 }
 
 .rs-stat.blue { border-color: #7dd3fc; background: #e0f2fe; color: #0369a1; }
@@ -254,7 +258,7 @@
     width: 100%;
     min-width: 920px;
     border-collapse: collapse;
-    text-align: right;
+    text-align: start;
 }
 
 .rs-table thead {
@@ -413,6 +417,13 @@
 .rs-icon-action.is-success { border-color: #a7f3d0; color: #059669; }
 .rs-icon-action.is-warning { border-color: #fed7aa; color: #ea580c; }
 .rs-icon-action.is-danger { border-color: #fecdd3; color: #e11d48; }
+
+.rs-icon-action[aria-invalid="true"] {
+    border-color: #fca5a5;
+    background: #fff1f2;
+    color: #dc2626;
+    box-shadow: 0 0 0 3px rgb(239 68 68 / 10%);
+}
 
 .rs-action-locked {
     color: #9aa7b8;
@@ -836,6 +847,13 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
 .facility-nav-link small { margin-inline-start: auto; border: 1px solid rgb(255 255 255 / 13%); border-radius: 999px; padding: 2px 6px; font-size: 9px; font-weight: 700; }
 .facility-sidebar-user { display: flex; align-items: center; gap: 10px; border-top: 1px solid rgb(255 255 255 / 8%); background: var(--facility-navy-dark); padding: 14px; }
 .facility-avatar { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border: 1px solid rgb(255 255 255 / 16%); border-radius: 13px; background: #203254; font-weight: 800; }
+.facility-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.facility-logo-field { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 14px; padding: 12px; border: 1px dashed #cbd9e8; border-radius: 14px; background: #f8fbfe; }
+.facility-logo-preview { display: grid; width: 76px; height: 76px; place-items: center; overflow: hidden; border-radius: 16px; background: #e8f5fd; color: #168ece; }
+.facility-logo-preview img { width: 100%; height: 100%; object-fit: cover; }
+.facility-logo-preview .material-symbols-outlined { font-size: 30px; }
+.facility-logo-field input[type="file"] { height: auto; padding: 9px; background: white; }
+.facility-logo-field small { display: block; margin-top: 5px; color: #7b8ba0; font-size: 9px; }
 .facility-sidebar-user > div:last-child { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
 .facility-sidebar-user strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .facility-sidebar-user span { color: #94a3b8; font-size: 10px; }
@@ -851,6 +869,9 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
 .facility-notifications-root { position: relative; }
 .facility-notifications-root .facility-icon-button { position: relative; }
 .facility-notifications-dot { position: absolute; top: 7px; left: 7px; width: 8px; height: 8px; border: 2px solid #ffffff; border-radius: 999px; background: #ef4444; }
+.facility-notifications-count { position: absolute; top: -6px; right: -6px; display: grid; min-width: 18px; height: 18px; place-items: center; border: 2px solid #fff; border-radius: 999px; background: #ef4444; padding: 0 4px; color: #fff; font: 700 10px Inter,sans-serif; line-height: 1; }
+.facility-notifications-count[hidden],.facility-notifications-dot[hidden] { display: none; }
+#facility-notifications-toggle .facility-notifications-count { right: -6px; left: auto; inset-inline-start: auto; }
 .facility-notifications-menu { position: absolute; top: calc(100% + 10px); left: 0; width: min(370px, calc(100vw - 28px)); overflow: hidden; border: 1px solid #dbe4ee; border-radius: 15px; background: #ffffff; box-shadow: 0 18px 45px rgb(15 23 42 / 16%); }
 .facility-notifications-menu[hidden] { display: none; }
 .facility-notifications-menu > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #edf2f7; }
@@ -858,6 +879,8 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
 .facility-notifications-menu > header strong { color: #1e293b; font-size: 13px; }
 .facility-notifications-menu > header small { margin-top: 3px; color: #94a3b8; font-size: 9.5px; }
 .facility-notifications-menu > header > .material-symbols-outlined { color: var(--facility-brand); }
+.facility-notifications-menu > header button { border: 0; background: transparent; color: #078edb; font: 700 10px Tajawal,sans-serif; cursor: pointer; }
+.facility-notifications-menu > header button:hover { text-decoration: underline; }
 .facility-notifications-list { max-height: 330px; overflow-y: auto; }
 .facility-notifications-list > p { margin: 0; padding: 26px 16px; color: #94a3b8; font-size: 11px; text-align: center; }
 .facility-notifications-list > a { display: flex; align-items: flex-start; gap: 10px; border-bottom: 1px solid #f1f5f9; padding: 12px 14px; color: #475569; }
@@ -865,6 +888,11 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
 .facility-notifications-list > a.is-unread { background: #f0f9ff; }
 .facility-notifications-list > a > .material-symbols-outlined { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border-radius: 10px; background: #ecfdf5; color: #059669; font-size: 19px; }
 .facility-notifications-list > a.is-rejected > .material-symbols-outlined { background: #fef2f2; color: #dc2626; }
+.facility-notifications-list > a.is-blue > .material-symbols-outlined { background: #e8f5ff; color: #078edb; }
+.facility-notifications-list > a.is-green > .material-symbols-outlined { background: #e7faef; color: #079663; }
+.facility-notifications-list > a.is-amber > .material-symbols-outlined { background: #fff4dc; color: #d88400; }
+.facility-notifications-list > a.is-red > .material-symbols-outlined { background: #ffeded; color: #d94141; }
+.facility-notifications-list > a.is-purple > .material-symbols-outlined { background: #f0ecff; color: #7048e8; }
 .facility-notifications-list strong,.facility-notifications-list small { display: block; }
 .facility-notifications-list strong { color: #334155; font-size: 11.5px; line-height: 1.65; }
 .facility-notifications-list small { margin-top: 3px; color: #94a3b8; font-size: 9.5px; }
@@ -913,7 +941,7 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
 .facility-panel > header > span { color: #94a3b8; font-size: 10px; font-weight: 700; }
 .facility-table-wrap { overflow-x: auto; }
 .facility-panel table { width: 100%; border-collapse: collapse; }
-.facility-panel th, .facility-panel td { border-bottom: 1px solid #edf2f7; padding: 13px 16px; text-align: right; font-size: 11px; }
+.facility-panel th, .facility-panel td { border-bottom: 1px solid #edf2f7; padding: 13px 16px; text-align: start; font-size: 11px; }
 .facility-panel th { background: #f8fafc; color: #64748b; font-weight: 800; white-space: nowrap; }
 .facility-panel td > strong, .facility-panel td > small { display: block; }
 .facility-panel td > strong { color: #1e293b; font-size: 12px; }
@@ -1075,6 +1103,10 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     .facility-main { margin-right: 0; padding: 82px 15px 24px; }
     .facility-search { width: min(290px, 48vw); }
     .facility-context-badge { display: none; }
+    html[lang="en"] .facility-sidebar { transform: translateX(-105%); }
+    html[lang="en"] .facility-sidebar.is-open { transform: translateX(0); }
+    html[lang="en"] .facility-topbar { right: 0; left: 0; }
+    html[lang="en"] .facility-main { margin-left: 0; }
 }
 
 @media (max-width: 640px) {
@@ -1107,7 +1139,19 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
 .facility-add-button:disabled { cursor: not-allowed; opacity: 1; }
 .facility-add-button .facility-add-chevron { margin-inline-start: auto; font-size: 17px; }
 .facility-language-button { border: 1px solid var(--facility-border); background: white; padding: 0 11px; color: #475569; font-size: 11px; }
-.facility-language-button:disabled { cursor: not-allowed; opacity: 1; }
+.facility-language-button { cursor: pointer; }
+.facility-language-button:hover { border-color: #8bcdf2; background: #f1f9ff; color: #087fc0; }
+html[lang="en"] .facility-sidebar { inset: 0 auto 0 0; box-shadow: 8px 0 24px rgb(15 23 42 / 10%); }
+html[lang="en"] .facility-topbar { inset: 0 0 auto 268px; transition: left .2s ease; }
+html[lang="en"] .facility-main { margin-right: 0; margin-left: 268px; transition: margin-left .2s ease; }
+html[lang="en"] .facility-sidebar-collapsed .facility-topbar { left: 78px; right: 0; }
+html[lang="en"] .facility-sidebar-collapsed .facility-main { margin-right: 0; margin-left: 78px; }
+@media (max-width: 900px) {
+    html[lang="en"] .facility-topbar,
+    html[lang="en"] .facility-sidebar-collapsed .facility-topbar { left: 0; right: 0; }
+    html[lang="en"] .facility-main,
+    html[lang="en"] .facility-sidebar-collapsed .facility-main { margin-left: 0; margin-right: 0; }
+}
 .facility-search { width: min(320px, 28vw); }
 .facility-dashboard-main { padding-top: 88px; }
 .facility-welcome { display: flex; min-height: 98px; align-items: center; justify-content: space-between; gap: 18px; border: 1px solid var(--facility-border); border-radius: 17px; background: white; padding: 18px 22px; box-shadow: 0 4px 18px rgb(15 23 42 / 3%); }
@@ -1134,8 +1178,8 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
 .facility-panel-title h2 { margin: 0; color: #1e293b; font-size: 14px; font-weight: 800; }
 .facility-panel-title p { margin: 4px 0 0; color: #94a3b8; font-size: 10px; }
 .facility-panel-actions { display: flex; align-items: center; gap: 7px; }
-.facility-panel-actions button { display: inline-flex; min-height: 35px; align-items: center; gap: 6px; border: 1px solid var(--facility-border); border-radius: 9px; background: white; padding: 0 10px; color: #64748b; font-size: 10px; font-weight: 800; }
-.facility-panel-actions button.is-primary { border-color: #dbeafe; background: #eff6ff; color: #0284c7; }
+.facility-panel-actions button,.facility-panel-actions a { display: inline-flex; min-height: 35px; align-items: center; gap: 6px; border: 1px solid var(--facility-border); border-radius: 9px; background: white; padding: 0 10px; color: #64748b; font-size: 10px; font-weight: 800; text-decoration: none; }
+.facility-panel-actions button.is-primary,.facility-panel-actions a.is-primary { border-color: #dbeafe; background: #eff6ff; color: #0284c7; }
 .facility-panel-actions button:disabled { cursor: not-allowed; opacity: 1; }
 .facility-panel-actions .material-symbols-outlined { font-size: 17px; }
 .facility-patient-panel th, .facility-patient-panel td { padding: 14px 13px; }
@@ -1147,6 +1191,7 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
 .facility-operation-status.is-complete { background: #dcfce7; color: #15803d; }
 .facility-operation-status.is-arrived { background: #e0f2fe; color: #0369a1; }
 .facility-operation-status.is-pending { background: #fef3c7; color: #a16207; }
+.facility-operation-status.is-closed { background: #f1f5f9; color: #475569; }
 .facility-row-action { display: inline-flex; align-items: center; gap: 2px; border: 1px solid #dbeafe; border-radius: 8px; background: #eff6ff; padding: 6px 8px; color: #0284c7; font-size: 9.5px; font-weight: 800; opacity: .72; }
 .facility-row-action .material-symbols-outlined { font-size: 15px; }
 .facility-panel-footer { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #edf2f7; padding: 10px 15px; color: #94a3b8; font-size: 9.5px; }
@@ -1354,7 +1399,7 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     color: #dbe6f3;
     font: inherit;
     font-size: 12px;
-    text-align: right;
+    text-align: start;
     text-decoration: none;
     cursor: pointer;
 }
@@ -2150,9 +2195,12 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
 .facility-onboarding-modal-card {
     position: relative;
     z-index: 1;
+    display: flex;
     width: min(470px, 100%);
     max-height: calc(100dvh - 36px);
-    overflow-y: auto;
+    min-height: 0;
+    overflow: hidden;
+    flex-direction: column;
     border: 1px solid #dce5ef;
     border-radius: 18px;
     background: #ffffff;
@@ -2165,11 +2213,17 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
 
 .facility-onboarding-modal-card > header {
     display: flex;
+    min-width: 0;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
     border-bottom: 1px solid #e2e8f0;
     padding: 17px 19px;
+}
+
+.facility-onboarding-modal-card > header > div {
+    min-width: 0;
 }
 
 .facility-onboarding-modal-card h2 {
@@ -2188,6 +2242,7 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     display: grid;
     width: 34px;
     height: 34px;
+    flex: 0 0 34px;
     cursor: pointer;
     place-items: center;
     border: 0;
@@ -2196,8 +2251,40 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     color: #64748b;
 }
 
+.facility-onboarding-modal-card > form {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+}
+
 .facility-onboarding-modal-body {
+    min-height: 0;
     padding: 19px;
+}
+
+.facility-onboarding-modal-card > .facility-onboarding-modal-body,
+.facility-onboarding-modal-card > form > .facility-onboarding-modal-body {
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #b8c6d8 transparent;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+}
+
+.facility-onboarding-modal-card > .facility-onboarding-modal-body::-webkit-scrollbar,
+.facility-onboarding-modal-card > form > .facility-onboarding-modal-body::-webkit-scrollbar {
+    width: 7px;
+}
+
+.facility-onboarding-modal-card > .facility-onboarding-modal-body::-webkit-scrollbar-thumb,
+.facility-onboarding-modal-card > form > .facility-onboarding-modal-body::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: #b8c6d8;
+    background-clip: padding-box;
 }
 
 .facility-onboarding-modal-body label:not(.facility-service-active) {
@@ -2240,13 +2327,22 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     accent-color: var(--facility-brand);
 }
 
+.facility-onboarding-modal-card > footer,
 .facility-onboarding-modal-card form > footer {
     display: flex;
+    min-height: 68px;
+    flex: 0 0 auto;
+    align-items: center;
     justify-content: flex-end;
     gap: 9px;
     border-top: 1px solid #e2e8f0;
     background: #f8fafc;
     padding: 14px 19px;
+}
+
+.facility-onboarding-modal-card > footer > *,
+.facility-onboarding-modal-card form > footer > * {
+    margin: 0;
 }
 
 @media (max-width: 1100px) {
@@ -2279,6 +2375,13 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
         width: 100%;
         max-height: 100dvh;
         border-radius: 0;
+    }
+
+    .facility-onboarding-modal-card > footer,
+    .facility-onboarding-modal-card form > footer {
+        min-height: 64px;
+        flex-wrap: wrap;
+        padding: 11px 14px;
     }
 }
 
@@ -3172,7 +3275,7 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     color: #64748b;
     font-size: 10px;
     font-weight: 900;
-    text-align: right;
+    text-align: start;
     white-space: nowrap;
 }
 
@@ -3381,6 +3484,123 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     color: #cbd5e1;
 }
 
+.facility-thera-patient-choice {
+    border: 1px solid #bae6fd;
+    border-radius: 13px;
+    background: #f8fcff;
+    padding: 13px;
+}
+
+.facility-thera-patient-choice[hidden] {
+    display: none;
+}
+
+.facility-patient-mode {
+    border: 1px solid #dbe7f2;
+    border-radius: 14px;
+    background: #fff;
+    padding: 14px;
+}
+
+.facility-patient-mode-heading h3,
+.facility-patient-mode-heading p {
+    margin: 0;
+}
+
+.facility-patient-mode-heading h3 {
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 900;
+}
+
+.facility-patient-mode-heading p {
+    margin-top: 3px;
+    color: #94a3b8;
+    font-size: 9.5px;
+    font-weight: 700;
+}
+
+.facility-patient-mode-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.facility-patient-mode-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 64px;
+    border: 1px solid #dbe7f2;
+    border-radius: 12px;
+    background: #fff;
+    padding: 10px 12px;
+    color: #64748b;
+    text-align: start;
+    cursor: pointer;
+    transition: border-color .18s ease, background-color .18s ease, color .18s ease;
+}
+
+.facility-patient-mode-option:hover {
+    border-color: #7dd3fc;
+    background: #f8fcff;
+}
+
+.facility-patient-mode-option.is-active {
+    border-color: #0ea5e9;
+    background: #eff9ff;
+    color: #0369a1;
+    box-shadow: 0 0 0 1px rgba(14, 165, 233, .08);
+}
+
+.facility-patient-mode-option .material-symbols-outlined {
+    flex: 0 0 auto;
+    font-size: 24px;
+}
+
+.facility-patient-mode-option strong,
+.facility-patient-mode-option small {
+    display: block;
+}
+
+.facility-patient-mode-option strong {
+    color: #0f172a;
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.facility-patient-mode-option small {
+    margin-top: 3px;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+.facility-new-patient-fields {
+    min-width: 0;
+    margin: 0;
+    border: 1px solid #dbe7f2;
+    border-radius: 13px;
+    padding: 13px;
+}
+
+.facility-new-patient-fields[hidden] {
+    display: none;
+}
+
+.facility-new-patient-fields legend {
+    padding: 0 7px;
+    color: #334155;
+    font-size: 10.5px;
+    font-weight: 800;
+}
+
+.facility-new-patient-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+}
+
 .facility-appointment-slot-note,
 .facility-appointment-privacy-note,
 .facility-appointment-warning,
@@ -3434,6 +3654,13 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     border-color: #fed7aa;
     background: #fff7ed;
     color: #c2410c;
+}
+
+@media (max-width: 700px) {
+    .facility-patient-mode-options,
+    .facility-new-patient-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .facility-appointment-selected-patient small,
@@ -5148,7 +5375,7 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     position: absolute;
     z-index: 1;
     top: 50%;
-    right: 13px;
+    inset-inline-start: 13px;
     transform: translateY(-50%);
     color: #94a3b8;
     font-size: 20px;
@@ -5160,7 +5387,8 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     border: 1px solid #cbd8e6;
     border-radius: 12px;
     background: #ffffff;
-    padding: 0 42px 0 13px;
+    padding-block: 0;
+    padding-inline: 42px 13px;
     color: #1e293b;
     outline: none;
     font-size: 12.5px;
@@ -5207,7 +5435,7 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     color: #64748b;
     font-size: 10.5px;
     font-weight: 900;
-    text-align: right;
+    text-align: start;
     white-space: nowrap;
 }
 
@@ -5317,6 +5545,12 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     border-color: #cbd5e1;
     background: #f1f5f9;
     color: #475569;
+}
+
+.facility-doctor-status.is-ended {
+    border-color: #fecaca;
+    background: #fff1f2;
+    color: #be123c;
 }
 .facility-doctor-status.is-rejected { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
 .facility-doctor-status.is-cancelled { border-color: #cbd5e1; background: #f1f5f9; color: #475569; }
@@ -5463,7 +5697,7 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     margin-top: 2px;
     color: #047857;
     font: 600 10.5px 'Inter', sans-serif;
-    text-align: right;
+    text-align: start;
 }
 
 .facility-selected-doctor-note p {
@@ -5973,7 +6207,7 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
 .facility-membership-details-list dd {
     width: 100%;
     margin: 0;
-    text-align: right;
+    text-align: start;
 }
 
 .facility-membership-details-list dt {
@@ -6052,7 +6286,7 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     overflow: hidden;
     color: #334155;
     font-size: 10.5px;
-    text-align: right;
+    text-align: start;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -6249,7 +6483,7 @@ a.facility-nav-link:hover { background: rgb(255 255 255 / 6%); color: white; }
     background: #ffffff;
     padding: 11px;
     color: #334155;
-    text-align: right;
+    text-align: start;
 }
 
 button.facility-membership-action-row {
@@ -6317,6 +6551,159 @@ button.facility-membership-action-row:hover {
 
 .facility-membership-modal-note p {
     margin: 0;
+}
+
+.facility-termination-modal-card {
+    width: min(650px, calc(100vw - 36px));
+}
+
+.facility-termination-impact {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.facility-termination-impact article {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #dfe7f0;
+    border-radius: 12px;
+    background: #f8fafc;
+    padding: 11px 12px;
+}
+
+.facility-termination-impact article > .material-symbols-outlined {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    place-items: center;
+    border-radius: 10px;
+    background: #fff1f2;
+    color: #e11d48;
+    font-size: 20px;
+}
+
+.facility-termination-impact article:nth-child(2) > .material-symbols-outlined {
+    background: #eff6ff;
+    color: #0284c7;
+}
+
+.facility-termination-impact strong,
+.facility-termination-impact small {
+    display: block;
+}
+
+.facility-termination-impact strong {
+    color: #172033;
+    font: 800 18px/1.1 'Inter', 'Tajawal', sans-serif;
+}
+
+.facility-termination-impact small {
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 9.5px;
+    font-weight: 700;
+}
+
+.facility-termination-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-bottom: 14px;
+    border: 1px solid #fed7aa;
+    border-radius: 11px;
+    background: #fff7ed;
+    padding: 10px 12px;
+    color: #9a3412;
+}
+
+.facility-termination-warning > .material-symbols-outlined {
+    flex: 0 0 auto;
+    font-size: 20px;
+}
+
+.facility-termination-warning p,
+.facility-termination-warning strong {
+    margin: 0;
+    font-size: 9.5px;
+    line-height: 1.75;
+}
+
+.facility-termination-warning strong {
+    display: block;
+    font-size: 10.5px;
+}
+
+.facility-termination-warning a {
+    color: #c2410c;
+    font-weight: 900;
+}
+
+.facility-termination-fields > div > small {
+    display: block;
+    margin-top: 6px;
+    color: #64748b;
+    font-size: 9px;
+    line-height: 1.6;
+}
+
+.facility-termination-confirmation {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 14px;
+    border: 1px solid #bbf7d0;
+    border-radius: 11px;
+    background: #f0fdf4;
+    padding: 11px 12px;
+    color: #166534;
+    cursor: pointer;
+}
+
+.facility-termination-confirmation input {
+    width: 17px;
+    min-height: 17px;
+    flex: 0 0 17px;
+    margin-top: 2px;
+    accent-color: #059669;
+}
+
+.facility-termination-confirmation strong,
+.facility-termination-confirmation small {
+    display: block;
+}
+
+.facility-termination-confirmation strong {
+    font-size: 10.5px;
+}
+
+.facility-termination-confirmation small {
+    margin-top: 3px;
+    font-size: 9px;
+    line-height: 1.6;
+}
+
+.facility-danger-button {
+    background: #e11d48;
+    box-shadow: 0 7px 16px rgb(225 29 72 / 18%);
+}
+
+.facility-danger-button:hover {
+    background: #be123c;
+}
+
+@media (max-width: 620px) {
+    .facility-termination-modal-card {
+        width: 100%;
+        max-height: 100dvh;
+    }
+
+    .facility-termination-impact {
+        grid-template-columns: 1fr;
+    }
 }
 
 .facility-alert a {
@@ -6436,7 +6823,8 @@ button.facility-membership-action-row:hover {
     height: 45px;
     border: 1px solid #cbd5e1;
     border-radius: 11px;
-    padding: 0 12px 0 62px;
+    padding-block: 0;
+    padding-inline: 12px 62px;
     color: #1e293b;
     outline: none;
     font: 700 13px 'Inter', sans-serif;
@@ -6445,7 +6833,7 @@ button.facility-membership-action-row:hover {
 .facility-schedule-capacity-input span {
     position: absolute;
     top: 50%;
-    left: 12px;
+    inset-inline-end: 12px;
     transform: translateY(-50%);
     color: #64748b;
     font-size: 10px;
@@ -7207,3 +7595,12 @@ button.facility-membership-action-row:hover {
     }
 
 }
+
+
+html[dir="ltr"] .facility-membership-page .facility-schedule-switch > span::after { right: auto; left: 3px; }
+html[dir="ltr"] .facility-membership-page .facility-schedule-switch input:checked + span::after { transform: translateX(16px); }
+html[dir="ltr"] #doctor-staff-modal .facility-staff-active-switch input:checked + .facility-staff-switch-track::after { transform: translateX(19px); }
+html[dir="ltr"] .facility-membership-page .facility-breadcrumb .material-symbols-outlined,
+html[dir="ltr"] .facility-membership-heading > a .material-symbols-outlined,
+html[dir="ltr"] .facility-membership-readiness-list a .material-symbols-outlined,
+html[dir="ltr"] .facility-membership-action-row > .material-symbols-outlined:last-child { transform: scaleX(-1); }

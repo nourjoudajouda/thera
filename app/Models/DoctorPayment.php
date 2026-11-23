@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 
-#[Fillable(['doctor_appointment_id', 'doctor_id', 'kind', 'amount_minor', 'currency', 'method', 'reference', 'reason', 'reversal_of_id', 'request_key', 'request_fingerprint', 'receipt_snapshot'])]
+#[Fillable(['doctor_appointment_id', 'doctor_id', 'facility_user_id', 'kind', 'amount_minor', 'currency', 'method', 'reference', 'transfer_proof', 'reason', 'reversal_of_id', 'request_key', 'request_fingerprint', 'receipt_snapshot'])]
 class DoctorPayment extends Model
 {
     /** @use HasFactory<DoctorPaymentFactory> */
@@ -38,6 +38,11 @@ class DoctorPayment extends Model
         return $this->belongsTo(Doctor::class);
     }
 
+    public function facilityUser(): BelongsTo
+    {
+        return $this->belongsTo(FacilityUser::class);
+    }
+
     public function reversal(): HasOne
     {
         return $this->hasOne(self::class, 'reversal_of_id');
@@ -61,6 +66,11 @@ class DoctorPayment extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['amount_minor' => 'integer', 'receipt_snapshot' => 'array', 'created_at' => 'immutable_datetime'];
+        return [
+            'amount_minor' => 'integer',
+            'transfer_proof' => 'array',
+            'receipt_snapshot' => 'array',
+            'created_at' => 'immutable_datetime',
+        ];
     }
 }

@@ -15,6 +15,11 @@ class Specialty extends Model
     /** @use HasFactory<SpecialtyFactory> */
     use HasFactory;
 
+    public function nameForLocale(): string
+    {
+        return (string) (app()->isLocale('en') ? ($this->name_en ?: $this->name_ar) : $this->name_ar);
+    }
+
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');

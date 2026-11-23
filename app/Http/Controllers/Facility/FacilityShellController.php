@@ -3,50 +3,31 @@
 namespace App\Http\Controllers\Facility;
 
 use App\Http\Controllers\Controller;
-use App\Models\FacilityDoctorInvitation;
 use App\Models\FacilityUser;
-use App\Notifications\FacilityDoctorInvitationResponded;
+use App\Services\FacilityNotificationPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class FacilityShellController extends Controller
 {
-    public function notifications(Request $request): JsonResponse
+    public function notifications(Request $request, FacilityNotificationPresenter $presenter): JsonResponse
     {
         $facilityUser = $request->user('facility');
 
         abort_unless($facilityUser instanceof FacilityUser, 403);
 
-        $notifications = $facilityUser->notifications()
-            ->where('type', FacilityDoctorInvitationResponded::class)
+        $notificationsQuery = $facilityUser->notifications()
+            ->whereIn('type', FacilityNotificationController::TYPES)
+            ->where('data->facility_id', $facilityUser->facility_id);
+        app(FacilityNotificationController::class)->scopeToAuthorizedDoctors($notificationsQuery, $facilityUser);
+        $notifications = $notificationsQuery
             ->latest()
             ->limit(10)
-            ->get()
-            ->filter(fn ($notification): bool => (int) ($notification->data['facility_id'] ?? 0) === $facilityUser->facility_id)
-            ->values();
+            ->get();
 
-        $items = $notifications->map(function ($notification): array {
-            $status = $notification->data['status'] ?? '';
-            $doctorName = $notification->data['doctor_name'] ?? 'الطبيب';
+        $items = $notifications->map(fn ($notification): array => $presenter->present($notification))->all();
 
-            return [
-                'id' => $notification->id,
-                'label' => $status === FacilityDoctorInvitation::STATUS_ACCEPTED
-                    ? "قبل {$doctorName} دعوة الانضمام إلى المركز"
-                    : "رفض {$doctorName} دعوة الانضمام إلى المركز",
-                'icon' => $status === FacilityDoctorInvitation::STATUS_ACCEPTED ? 'person_check' : 'person_cancel',
-                'tone' => $status === FacilityDoctorInvitation::STATUS_ACCEPTED ? 'accepted' : 'rejected',
-                'read' => $notification->read_at !== null,
-                'time' => $notification->created_at->diffForHumans(),
-                'url' => route('facility.doctors.index', [
-                    'status' => $status === FacilityDoctorInvitation::STATUS_ACCEPTED ? 'active' : 'rejected',
-                ]),
-            ];
-        })->all();
-
-        $unreadTotal = $facilityUser->unreadNotifications()
-            ->where('type', FacilityDoctorInvitationResponded::class)
-            ->count();
+        $unreadTotal = app(FacilityNotificationController::class)->unreadTotal($facilityUser);
 
         return response()->json([
             'items' => $items,
@@ -60,10 +41,16 @@ class FacilityShellController extends Controller
 
         abort_unless($facilityUser instanceof FacilityUser, 403);
 
-        $facilityUser->unreadNotifications()
-            ->where('type', FacilityDoctorInvitationResponded::class)
-            ->update(['read_at' => now()]);
+        $notifications = $facilityUser->unreadNotifications()
+            ->whereIn('type', FacilityNotificationController::TYPES)
+            ->where('data->facility_id', $facilityUser->facility_id);
+        app(FacilityNotificationController::class)->scopeToAuthorizedDoctors($notifications, $facilityUser);
+        $notifications->update(['read_at' => now()]);
 
-        return response()->json(['unread_total' => 0]);
+        return response()->json([
+            'message' => __('تم تعليم جميع الإشعارات كمقروءة.'),
+            'refresh' => true,
+            'unread_total' => 0,
+        ]);
     }
 }

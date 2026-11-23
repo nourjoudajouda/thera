@@ -25,10 +25,12 @@ use RuntimeException;
 
 class DoctorHandoverSeeder extends Seeder
 {
-    public const PROTECTED_PATIENT_TABLES = ['personal_access_tokens', 'patient_payment_attempts', 'patient_delegations', 'patient_doctor_consents', 'patient_access_events', 'patient_notifications', 'patient_devices', 'patient_reminders', 'patient_favorites', 'patient_reviews'];
+    public const PROTECTED_PATIENT_TABLES = ['personal_access_tokens', 'patient_payment_attempts', 'patient_delegations', 'patient_doctor_consents', 'patient_access_events', 'patient_notifications', 'patient_devices', 'patient_reminders', 'patient_favorites', 'patient_reviews', 'notification_deliveries'];
+
+    public const PROTECTED_FACILITY_TABLES = ['operational_departments', 'operational_department_invitations', 'operational_department_users', 'facility_administrative_events'];
 
     public const TABLES = [
-        'notifications', 'facility_doctor_invitations',
+        'notifications', 'facility_document_prints', 'facility_doctor_invitations',
         'patient_directory_events', ...ResetDoctorJourneySeeder::TABLES,
         'patients', 'doctor_schedule_exceptions', 'doctor_schedules',
         'doctor_facility_staff_authorization_events', 'doctor_facility_staff_authorizations',
@@ -62,6 +64,7 @@ class DoctorHandoverSeeder extends Seeder
             'facility_specialties',
             'facility_services',
             'facility_verification_requests',
+            ...self::PROTECTED_FACILITY_TABLES,
             'doctors',
             'admins',
             'migrations',

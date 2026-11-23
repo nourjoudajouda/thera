@@ -25,6 +25,9 @@ function setupFilters() {
         },
     };
     const document = {
+        querySelector() {
+            return null;
+        },
         addEventListener(name, listener) {
             eventListeners.set(name, listener);
         },
@@ -45,6 +48,7 @@ function setupFilters() {
             return this;
         },
     });
+    jquery.fn = { select2() {} };
     class FormData {
         constructor(target) {
             this.values = target.values;
@@ -56,6 +60,7 @@ function setupFilters() {
     }
     const window = {
         jQuery: jquery,
+        addEventListener() {},
         location: { origin: 'http://localhost:8000' },
         FacilityAjax: {
             navigate(url, options) {

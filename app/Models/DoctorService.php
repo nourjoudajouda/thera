@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\DoctorServiceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -30,7 +31,7 @@ class DoctorService extends Model
     {
         $membership = $this->doctorFacility;
 
-        return $this->is_active && $membership->membership_status === DoctorFacility::STATUS_ACTIVE
+        return $this->is_active && $membership->acceptsBookingsOn(CarbonImmutable::today(config('thera.schedule_timezone')))
             && $membership->doctor->verification_status === 'verified'
             && $membership->facility->is_active && $membership->facility->bookings_enabled;
     }
@@ -38,8 +39,13 @@ class DoctorService extends Model
     #[Scope]
     protected function bookingEnabled(Builder $query): void
     {
+        $today = CarbonImmutable::today(config('thera.schedule_timezone'))->toDateString();
+
         $query->where('is_active', true)->whereHas('doctorFacility', fn (Builder $membership) => $membership
             ->where('membership_status', DoctorFacility::STATUS_ACTIVE)
+            ->where(fn (Builder $termination) => $termination
+                ->whereNull('termination_effective_on')
+                ->orWhereDate('termination_effective_on', '>', $today))
             ->whereHas('doctor', fn (Builder $doctor) => $doctor->where('verification_status', 'verified'))
             ->whereHas('facility', fn (Builder $facility) => $facility->where('is_active', true)->where('bookings_enabled', true)));
     }

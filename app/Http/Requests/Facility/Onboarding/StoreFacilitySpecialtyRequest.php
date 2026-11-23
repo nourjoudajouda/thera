@@ -38,9 +38,9 @@ class StoreFacilitySpecialtyRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'specialty_id.required' => 'اختر تخصصًا لإضافته إلى المركز.',
-            'specialty_id.exists' => 'التخصص المحدد غير متاح.',
-            'specialty_id.unique' => 'هذا التخصص مضاف إلى المركز بالفعل.',
+            'specialty_id.required' => __('اختر تخصصًا لإضافته إلى المركز.'),
+            'specialty_id.exists' => __('التخصص المحدد غير متاح.'),
+            'specialty_id.unique' => __('هذا التخصص مضاف إلى المركز بالفعل.'),
         ];
     }
 }

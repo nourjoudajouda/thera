@@ -1,5 +1,7 @@
 (() => {
     'use strict';
+    const t = (text, values = {}) => window.facilityText?.(text, values) ?? text;
+
 
     const formElements = () => ({
         form: document.getElementById('facility-user-form'),
@@ -24,8 +26,8 @@
         nodes.passwordRequired.hidden = !required;
         nodes.confirmationRequired.hidden = !required;
         nodes.passwordHelp.textContent = required
-            ? 'شارك كلمة المرور الأولية مع الموظف بطريقة آمنة.'
-            : 'اترك الحقل فارغًا للإبقاء على كلمة المرور الحالية.';
+            ? t('شارك كلمة المرور الأولية مع الموظف بطريقة آمنة.')
+            : t('اترك الحقل فارغًا للإبقاء على كلمة المرور الحالية.');
     };
 
     const prepareCreate = () => {
@@ -40,8 +42,8 @@
         nodes.method.disabled = true;
         nodes.status.value = 'active';
         setPasswordRequired(nodes, true);
-        nodes.title.textContent = 'إضافة موظف';
-        nodes.subtitle.textContent = 'أنشئ حساب دخول مستقلًا وحدد دور الموظف داخل المركز.';
+        nodes.title.textContent = t('إضافة موظف');
+        nodes.subtitle.textContent = t('أنشئ حساب دخول مستقلًا وحدد دور الموظف داخل المركز.');
         window.jQuery?.(nodes.role).trigger('change.select2');
         window.jQuery?.(nodes.status).trigger('change.select2');
     };
@@ -62,8 +64,8 @@
         nodes.role.value = button.dataset.role || '';
         nodes.status.value = button.dataset.status || 'active';
         setPasswordRequired(nodes, false);
-        nodes.title.textContent = 'تعديل حساب الموظف';
-        nodes.subtitle.textContent = `تحديث بيانات ودور ${button.dataset.name || 'الموظف'} داخل المركز.`;
+        nodes.title.textContent = t('تعديل حساب الموظف');
+        nodes.subtitle.textContent = t('تحديث بيانات ودور :name داخل المركز.', { name: button.dataset.name || t('الموظف') });
         window.jQuery?.(nodes.role).trigger('change.select2');
         window.jQuery?.(nodes.status).trigger('change.select2');
     };
@@ -89,7 +91,7 @@
         const empty = document.getElementById('facility-team-empty-row');
 
         if (count) {
-            count.textContent = `${visible} حسابات`;
+            count.textContent = t(':count حسابات', { count: visible });
         }
 
         if (empty) {

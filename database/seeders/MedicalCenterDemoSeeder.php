@@ -76,7 +76,6 @@ class MedicalCenterDemoSeeder extends Seeder
                 $patients,
                 $staff['receptionist'],
             );
-
             $this->command?->info(sprintf(
                 'Medical-center demo ready: %d linked appointments, %d patients, %d active services. No messages were sent.',
                 $createdAppointments,

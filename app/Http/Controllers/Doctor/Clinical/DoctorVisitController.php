@@ -131,7 +131,7 @@ class DoctorVisitController extends Controller
             $visit = $doctorAppointment->visit()->create(['doctor_id' => $doctor->id, 'doctor_facility_id' => $doctorAppointment->doctor_facility_id, 'status' => 'draft', 'content' => [], 'revision' => 1, 'started_at' => now('UTC')]);
             $visit->revisions()->create(['doctor_id' => $doctor->id, 'action' => 'started', 'revision' => 1, 'snapshot' => ['status' => 'draft', 'content' => []]]);
             $doctorAppointment->update(['revision' => $doctorAppointment->revision + 1]);
-            $doctorAppointment->events()->create(['doctor_id' => $doctor->id, 'action' => 'visit_started', 'after' => ['visit_id' => $visit->id, 'revision' => $doctorAppointment->revision]]);
+            $doctorAppointment->events()->create(['doctor_id' => $doctor->id, 'actor_doctor_id' => $doctor->id, 'action' => 'visit_started', 'after' => ['visit_id' => $visit->id, 'revision' => $doctorAppointment->revision]]);
 
             return $visit;
         }, 3);
@@ -172,7 +172,7 @@ class DoctorVisitController extends Controller
             if ($closing) {
                 $before = $appointment->auditSnapshot();
                 $appointment->update(['status' => 'completed', 'revision' => $appointment->revision + 1]);
-                $appointment->events()->create(['doctor_id' => $doctor->id, 'action' => 'visit_completed', 'before' => $before, 'after' => $appointment->auditSnapshot()]);
+                $appointment->events()->create(['doctor_id' => $doctor->id, 'actor_doctor_id' => $doctor->id, 'action' => 'visit_completed', 'before' => $before, 'after' => $appointment->auditSnapshot()]);
             }
         }, 3);
 

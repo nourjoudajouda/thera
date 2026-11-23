@@ -67,11 +67,11 @@ class StoreFacilityDoctorStaffAuthorizationRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'facility_user_id.exists' => 'اختر موظفًا نشطًا تابعًا لهذا المركز.',
-            'facility_user_id.unique' => 'هذا الموظف مخوّل لهذه العضوية بالفعل. عدّل صلاحياته من الجدول.',
-            'permissions.required' => 'اختر صلاحية واحدة على الأقل.',
-            'permissions.min' => 'اختر صلاحية واحدة على الأقل.',
-            'permissions.*.in' => 'إحدى الصلاحيات المحددة غير معتمدة.',
+            'facility_user_id.exists' => __('facility_doctors.choose_an_active_employee_belonging_to_this'),
+            'facility_user_id.unique' => __('facility_doctors.this_employee_is_already_authorized_for_this'),
+            'permissions.required' => __('facility_doctors.choose_at_least_one_permission'),
+            'permissions.min' => __('facility_doctors.choose_at_least_one_permission'),
+            'permissions.*.in' => __('facility_doctors.one_of_the_selected_permissions_is_invalid'),
         ];
     }
 }

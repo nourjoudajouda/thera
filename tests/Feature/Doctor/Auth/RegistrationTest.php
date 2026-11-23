@@ -3,8 +3,10 @@
 namespace Tests\Feature\Doctor\Auth;
 
 use App\Models\Doctor;
+use App\Models\FacilityDoctorInvitation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
@@ -91,5 +93,89 @@ class RegistrationTest extends TestCase
         $this->actingAs($doctor, 'doctor')
             ->get(route('doctor.register'))
             ->assertRedirect(route('doctor.dashboard'));
+    }
+
+    public function test_signed_invitation_registration_prefills_email_and_links_all_pending_invitations(): void
+    {
+        $invitation = FacilityDoctorInvitation::factory()->create([
+            'name' => 'د. نور الجديدة',
+            'email' => 'new-doctor@example.test',
+        ]);
+        $otherInvitation = FacilityDoctorInvitation::factory()->create([
+            'email' => 'new-doctor@example.test',
+        ]);
+        $url = URL::temporarySignedRoute(
+            'doctor.invitation-register',
+            now()->addHour(),
+            ['facilityDoctorInvitation' => $invitation->id],
+        );
+
+        $page = $this->get($url)
+            ->assertOk()
+            ->assertSee('د. نور الجديدة')
+            ->assertSee('new-doctor@example.test')
+            ->assertSee($invitation->facility->name);
+        $registrationAction = $page->viewData('registrationAction');
+        $response = $this->post($registrationAction, [
+            'name' => 'د. نور الجديدة',
+            'email' => 'NEW-DOCTOR@EXAMPLE.TEST',
+            'phone' => '+962790000008',
+            'password' => 'SecurePassword123!',
+            'password_confirmation' => 'SecurePassword123!',
+            'terms' => '1',
+        ]);
+
+        $doctor = Doctor::query()->sole();
+        $response->assertRedirect(route('doctor.account.professional-profile', ['onboarding' => 1]));
+        $this->assertAuthenticatedAs($doctor, 'doctor');
+        $this->assertSame($doctor->id, $invitation->fresh()->doctor_id);
+        $this->assertSame($doctor->id, $otherInvitation->fresh()->doctor_id);
+        $this->assertSame(FacilityDoctorInvitation::STATUS_PENDING, $invitation->fresh()->status);
+        $this->get(route('doctor.account.facility-invitations.index'))
+            ->assertOk()
+            ->assertSee($invitation->facility->name);
+    }
+
+    public function test_invitation_registration_rejects_an_unsigned_link_and_a_different_email(): void
+    {
+        $invitation = FacilityDoctorInvitation::factory()->create([
+            'email' => 'invited@example.test',
+        ]);
+
+        $this->get(route('doctor.invitation-register', $invitation))->assertForbidden();
+
+        $url = URL::temporarySignedRoute(
+            'doctor.invitation-register',
+            now()->addHour(),
+            ['facilityDoctorInvitation' => $invitation->id],
+        );
+        $registrationAction = $this->get($url)->viewData('registrationAction');
+        $this->from($url)->post($registrationAction, [
+            'name' => 'د. شخص آخر',
+            'email' => 'different@example.test',
+            'phone' => '+962790000009',
+            'password' => 'SecurePassword123!',
+            'password_confirmation' => 'SecurePassword123!',
+            'terms' => '1',
+        ])->assertRedirect($url)
+            ->assertSessionHasErrors('email');
+
+        $this->assertDatabaseCount('doctors', 0);
+        $this->assertNull($invitation->fresh()->doctor_id);
+    }
+
+    public function test_cancelled_invitation_registration_link_cannot_be_used(): void
+    {
+        $invitation = FacilityDoctorInvitation::factory()->create([
+            'status' => FacilityDoctorInvitation::STATUS_CANCELLED,
+            'responded_at' => now(),
+        ]);
+        $url = URL::temporarySignedRoute(
+            'doctor.invitation-register',
+            now()->addHour(),
+            ['facilityDoctorInvitation' => $invitation->id],
+        );
+
+        $this->get($url)->assertNotFound();
     }
 }

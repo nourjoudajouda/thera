@@ -17,6 +17,7 @@ class StoreFacilityDoctorServiceRequest extends FormRequest
         $membership = $this->route('doctorFacility');
 
         return $membership instanceof DoctorFacility
+            && ($this->user('facility')?->canManageFacilityServices() ?? false)
             && $membership->facility_id === $this->user('facility')?->facility_id;
     }
 
@@ -43,6 +44,7 @@ class StoreFacilityDoctorServiceRequest extends FormRequest
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:240', 'multiple_of:5'],
             'instructions' => ['nullable', 'string', 'max:500'],
             'is_active' => ['required', 'boolean'],
+            'return_to' => ['nullable', Rule::in(['services'])],
         ];
     }
 
@@ -58,10 +60,10 @@ class StoreFacilityDoctorServiceRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'facility_service_id.exists' => 'اختر خدمة نشطة من كتالوج هذا المركز.',
-            'facility_service_id.unique' => 'هذه الخدمة مرتبطة بعضوية الطبيب بالفعل.',
-            'price.required' => 'أدخل سعر الخدمة للطبيب.',
-            'duration_minutes.multiple_of' => 'مدة الخدمة يجب أن تكون بمضاعفات 5 دقائق.',
+            'facility_service_id.exists' => __('facility_doctors.choose_an_active_service_from_this_centers'),
+            'facility_service_id.unique' => __('facility_doctors.this_service_is_already_linked_to_the'),
+            'price.required' => __('facility_doctors.enter_the_doctors_service_price'),
+            'duration_minutes.multiple_of' => __('facility_doctors.the_service_duration_must_be_a_multiple'),
         ];
     }
 }

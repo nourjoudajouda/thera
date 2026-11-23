@@ -1,6 +1,11 @@
 (() => {
     'use strict';
 
+    const t = (key, values = {}) => Object.entries(values).reduce(
+        (text, [name, value]) => text.replaceAll(`:${name}`, String(value)),
+        window.facilityDoctorDetailTranslations?.[key] || key,
+    );
+
     const elements = () => ({
         form: document.getElementById('doctor-staff-form'),
         method: document.getElementById('doctor-staff-method'),
@@ -35,8 +40,8 @@
         nodes.selectBlock.hidden = false;
         nodes.editing.hidden = true;
         nodes.active.checked = true;
-        nodes.title.textContent = 'تخويل موظف';
-        nodes.subtitle.textContent = 'اختر موظفًا وحدد أقل صلاحيات يحتاجها لإدارة مواعيد الطبيب.';
+        nodes.title.textContent = t('authorize_employee');
+        nodes.subtitle.textContent = t('choose_an_employee_and_grant_the_minimum');
         window.jQuery?.(nodes.user).trigger('change.select2');
     };
 
@@ -56,8 +61,8 @@
         nodes.editing.hidden = false;
         nodes.editingName.textContent = button.dataset.name || '';
         nodes.active.checked = button.dataset.active === '1';
-        nodes.title.textContent = 'تعديل صلاحيات الموظف';
-        nodes.subtitle.textContent = `تحديث صلاحيات ${button.dataset.name || 'الموظف'} على مواعيد هذا الطبيب.`;
+        nodes.title.textContent = t('edit_employee_permissions');
+        nodes.subtitle.textContent = t('staff_subtitle', { name: button.dataset.name || t('employee') });
 
         try {
             setPermissions(nodes.form, JSON.parse(button.dataset.permissions || '[]'));

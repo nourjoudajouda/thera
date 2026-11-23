@@ -33,6 +33,7 @@ firebase-service-account*.json
 /storage/pail
 /storage/appdata
 /vendor
+/tmp/
 _ide_helper.php
 Homestead.json
 Homestead.yaml

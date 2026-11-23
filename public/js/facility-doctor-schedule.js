@@ -1,6 +1,11 @@
 (() => {
     'use strict';
 
+    const t = (key, values = {}) => Object.entries(values).reduce(
+        (text, [name, value]) => text.replaceAll(`:${name}`, String(value)),
+        window.facilityDoctorDetailTranslations?.[key] || key,
+    );
+
     const byId = id => document.getElementById(id);
     const clone = value => JSON.parse(JSON.stringify(value));
     const cleanPeriods = rows => Array.isArray(rows)
@@ -51,12 +56,12 @@
     };
 
     const serviceNames = ids => ids
-        .map(id => pageState.services.find(service => service.id === Number(id))?.name || 'خدمة غير متاحة')
-        .join('، ');
+        .map(id => pageState.services.find(service => service.id === Number(id))?.name || t('unavailable_service'))
+        .join(t('separator'));
 
     const breaksText = breaks => breaks.length
-        ? `استراحة: ${breaks.map(item => `${item.start}–${item.end}`).join('، ')}`
-        : 'دون استراحة';
+        ? t('breaks_label', { breaks: breaks.map(item => `${item.start}–${item.end}`).join(t('separator')) })
+        : t('no_breaks');
 
     const signature = () => JSON.stringify([
         periods,
@@ -129,10 +134,10 @@
                 const row = make('tr');
                 const day = make('td');
                 day.append(make('strong', dayLabel));
-                row.append(day, make('td', 'عطلة'), make('td', '—'), make('td', '—'), make('td', 'لا توجد فترات'));
+                row.append(day, make('td', t('day_off')), make('td', '—'), make('td', '—'), make('td', t('no_working_periods')));
                 const actions = make('td');
                 const actionBox = make('div', undefined, 'facility-doctor-actions');
-                actionBox.append(actionButton('add', `إضافة فترة ليوم ${dayLabel}`, 'schedulePeriodCreate', undefined, dayNumber));
+                actionBox.append(actionButton('add', t('add_day', { day: dayLabel }), 'schedulePeriodCreate', undefined, dayNumber));
                 actions.append(actionBox);
                 row.append(actions);
                 body.append(row);
@@ -144,7 +149,7 @@
                 const day = make('td');
                 day.append(make('strong', periodPosition === 0 ? dayLabel : ''));
                 const status = make('td');
-                status.append(make('span', 'دوام', 'facility-doctor-status is-active'));
+                status.append(make('span', t('working'), 'facility-doctor-status is-active'));
                 const start = make('td');
                 start.append(make('strong', period.start));
                 const end = make('td');
@@ -157,11 +162,11 @@
                 const actions = make('td');
                 const actionBox = make('div', undefined, 'facility-doctor-actions');
                 actionBox.append(
-                    actionButton('edit', 'تعديل الفترة', 'schedulePeriodEdit', index),
-                    actionButton('delete', 'حذف الفترة', 'schedulePeriodRemove', index),
+                    actionButton('edit', t('edit_period'), 'schedulePeriodEdit', index),
+                    actionButton('delete', t('delete_period'), 'schedulePeriodRemove', index),
                 );
                 if (periodPosition === dayPeriods.length - 1) {
-                    actionBox.append(actionButton('add', `إضافة فترة أخرى ليوم ${dayLabel}`, 'schedulePeriodCreate', undefined, dayNumber));
+                    actionBox.append(actionButton('add', t('add_another_day', { day: dayLabel }), 'schedulePeriodCreate', undefined, dayNumber));
                 }
                 actions.append(actionBox);
                 row.append(day, status, start, end, details, actions);
@@ -175,7 +180,7 @@
 
     const addBreakRow = (container, item = { start: '', end: '' }) => {
         if (!container || container.children.length >= 10) {
-            window.TheraAlerts?.info('الحد الأقصى 10 استراحات في الفترة.').catch(() => {});
+            window.TheraAlerts?.info(t('a_period_can_have_no_more_than')).catch(() => {});
             return;
         }
 
@@ -184,16 +189,16 @@
         start.type = 'time';
         start.value = item.start;
         start.dataset.breakStart = '';
-        start.setAttribute('aria-label', 'بداية الاستراحة');
+        start.setAttribute('aria-label', t('break_start'));
         const end = document.createElement('input');
         end.type = 'time';
         end.value = item.end;
         end.dataset.breakEnd = '';
-        end.setAttribute('aria-label', 'نهاية الاستراحة');
+        end.setAttribute('aria-label', t('break_end'));
         const remove = make('button', undefined, 'is-danger');
         remove.type = 'button';
         remove.dataset.scheduleBreakRemove = '';
-        remove.setAttribute('aria-label', 'حذف الاستراحة');
+        remove.setAttribute('aria-label', t('delete_break'));
         remove.append(make('span', 'delete', 'material-symbols-outlined'));
         row.append(start, end, remove);
         container.append(row);
@@ -207,18 +212,18 @@
 
     const validatePeriod = period => {
         if (!period.start || !period.end || period.end <= period.start) {
-            window.TheraAlerts?.error('حدد بداية ونهاية صحيحتين للفترة ضمن اليوم نفسه.').catch(() => {});
+            window.TheraAlerts?.error(t('choose_valid_start_and_end_times_within')).catch(() => {});
             return false;
         }
         if (!period.service_ids.length) {
-            window.TheraAlerts?.error('اختر خدمة واحدة على الأقل للفترة.').catch(() => {});
+            window.TheraAlerts?.error(t('choose_at_least_one_service_for_the')).catch(() => {});
             return false;
         }
 
         let lastEnd = period.start;
         for (const item of [...period.breaks].sort((first, second) => first.start.localeCompare(second.start))) {
             if (!item.start || !item.end || item.end <= item.start || item.start < lastEnd || item.end > period.end) {
-                window.TheraAlerts?.error('الاستراحات يجب أن تكون داخل فترة الدوام وبدون تداخل.').catch(() => {});
+                window.TheraAlerts?.error(t('breaks_must_be_within_the_working_period')).catch(() => {});
                 return false;
             }
             lastEnd = item.end;
@@ -232,7 +237,7 @@
         const period = index === null
             ? { weekday: Number(day), start: '', end: '', service_ids: [], breaks: [] }
             : clone(periods[index]);
-        byId('facility-schedule-period-title').textContent = index === null ? 'إضافة فترة دوام' : 'تعديل فترة الدوام';
+        byId('facility-schedule-period-title').textContent = index === null ? t('add_working_period') : t('edit_working_period');
         byId('facility-schedule-period-day').value = String(period.weekday);
         byId('facility-schedule-period-start').value = period.start;
         byId('facility-schedule-period-end').value = period.end;
@@ -262,13 +267,13 @@
             && other.start < period.end
             && other.end > period.start);
         if (overlaps) {
-            window.TheraAlerts?.error('لا يمكن تداخل فترتين في اليوم نفسه.').catch(() => {});
+            window.TheraAlerts?.error(t('two_periods_on_the_same_day_cannot')).catch(() => {});
             return;
         }
 
         if (editingPeriodIndex === null) {
             if (periods.length >= 28) {
-                window.TheraAlerts?.info('الحد الأقصى 28 فترة أسبوعية.').catch(() => {});
+                window.TheraAlerts?.info(t('a_week_can_have_no_more_than')).catch(() => {});
                 return;
             }
             periods.push(period);
@@ -284,11 +289,11 @@
         const select = document.createElement('select');
         select.multiple = true;
         select.dataset.specialServices = '';
-        select.dataset.placeholder = 'ابحث واختر الخدمات';
+        select.dataset.placeholder = t('search_and_choose_services');
         pageState.services.forEach(service => {
             const option = document.createElement('option');
             option.value = String(service.id);
-            option.textContent = `${service.name} — ${service.duration} دقيقة${service.is_active ? '' : ' (متوقفة)'}`;
+            option.textContent = t('service_option', { name: service.name, duration: service.duration, state: service.is_active ? '' : t('inactive') });
             option.selected = selectedIds.includes(service.id);
             select.append(option);
         });
@@ -306,7 +311,7 @@
             const card = make('section', undefined, 'facility-schedule-special-card');
             card.dataset.specialIndex = String(index);
             const header = make('div');
-            header.append(make('strong', `الفترة الخاصة ${index + 1}`));
+            header.append(make('strong', t('special_period', { number: index + 1 })));
             const remove = make('button', undefined, 'facility-schedule-icon-button is-danger');
             remove.type = 'button';
             remove.dataset.scheduleSpecialRemove = '';
@@ -315,26 +320,26 @@
             header.append(remove);
             const fields = make('div', undefined, 'facility-form-grid');
             const startBox = make('div');
-            startBox.append(make('label', 'بداية الدوام'));
+            startBox.append(make('label', t('working_hours_start')));
             const start = document.createElement('input');
             start.type = 'time';
             start.value = period.start;
             start.dataset.specialStart = '';
             startBox.append(start);
             const endBox = make('div');
-            endBox.append(make('label', 'نهاية الدوام'));
+            endBox.append(make('label', t('working_hours_end')));
             const end = document.createElement('input');
             end.type = 'time';
             end.value = period.end;
             end.dataset.specialEnd = '';
             endBox.append(end);
             const servicesBox = make('div', undefined, 'facility-form-full');
-            servicesBox.append(make('label', 'الخدمات المتاحة'));
+            servicesBox.append(make('label', t('available_services')));
             servicesBox.append(createServiceSelect(period.service_ids));
             const breaksBox = make('div', undefined, 'facility-form-full facility-schedule-breaks-block');
             const breaksHeader = make('div');
-            breaksHeader.append(make('label', 'الاستراحات'));
-            const addBreak = make('button', 'إضافة استراحة', 'facility-secondary-button');
+            breaksHeader.append(make('label', t('breaks')));
+            const addBreak = make('button', t('add_break'), 'facility-secondary-button');
             addBreak.type = 'button';
             addBreak.dataset.scheduleSpecialBreakAdd = '';
             breaksHeader.append(addBreak);
@@ -379,7 +384,7 @@
         if (button?.matches('[data-schedule-exception-edit]')) {
             form.action = button.dataset.action;
             method.disabled = false;
-            byId('facility-schedule-exception-title').textContent = 'تعديل استثناء الجدول';
+            byId('facility-schedule-exception-title').textContent = t('edit_schedule_exception');
             byId('facility-schedule-exception-date').value = button.dataset.date;
             byId('facility-schedule-exception-type').value = button.dataset.type;
             byId('facility-schedule-exception-note').value = button.dataset.note || '';
@@ -391,7 +396,7 @@
         } else {
             form.action = form.dataset.storeAction;
             method.disabled = true;
-            byId('facility-schedule-exception-title').textContent = 'إضافة استثناء';
+            byId('facility-schedule-exception-title').textContent = t('add_exception');
             byId('facility-schedule-exception-type').value = 'leave';
         }
 
@@ -441,9 +446,9 @@
         const removePeriod = event.target.closest('[data-schedule-period-remove]');
         if (removePeriod) {
             const result = await window.TheraAlerts.confirm({
-                title: 'حذف فترة الدوام؟',
-                text: 'ستُحذف من التغييرات الحالية، ثم يجب حفظ الجدول لتطبيقها.',
-                confirmButtonText: 'نعم، حذف',
+                title: t('delete_working_period'),
+                text: t('it_will_be_removed_from_the_current'),
+                confirmButtonText: t('yes_delete'),
                 icon: 'warning',
             });
             if (result.isConfirmed) {
@@ -472,7 +477,7 @@
         const exceptionButton = event.target.closest('[data-schedule-exception-create], [data-schedule-exception-edit]');
         if (exceptionButton && !exceptionButton.disabled) {
             if (isDirty()) {
-                window.TheraAlerts?.info('احفظ تغييرات الجدول الأسبوعي أولًا قبل تعديل الاستثناءات.').catch(() => {});
+                window.TheraAlerts?.info(t('save_the_weekly_schedule_changes_before_editing')).catch(() => {});
                 return;
             }
             prepareException(exceptionButton);
@@ -482,7 +487,7 @@
         if (event.target.closest('[data-schedule-special-add]')) {
             specialPeriods = readSpecialPeriods();
             if (specialPeriods.length >= 4) {
-                window.TheraAlerts?.info('الحد الأقصى أربع فترات خاصة في اليوم.').catch(() => {});
+                window.TheraAlerts?.info(t('a_day_can_have_no_more_than')).catch(() => {});
                 return;
             }
             specialPeriods.push({ weekday: 0, start: '', end: '', service_ids: [], breaks: [] });
@@ -505,13 +510,68 @@
     });
 
     document.addEventListener('change', event => {
+        const resolution = event.target.closest('[data-schedule-resolution]');
+        if (resolution) {
+            const cancelling = resolution.elements.action.value === 'cancelled';
+            resolution.querySelectorAll('[data-resolution-date], [data-resolution-time]').forEach(container => {
+                container.hidden = cancelling;
+                container.querySelectorAll('input, select').forEach(field => field.disabled = cancelling);
+            });
+            if (event.target.name === 'date' && !cancelling) {
+                loadResolutionSlots(resolution);
+            }
+        }
         if (event.target.matches('#facility-schedule-exception-type')) {
             specialPeriods = readSpecialPeriods();
             toggleSpecialHours();
         }
     });
 
+    const resolutionRequests = new WeakMap();
+    const loadResolutionSlots = async form => {
+        const request = {};
+        resolutionRequests.set(form, request);
+        const date = form.elements.date.value;
+        const times = form.elements.time;
+        const note = form.querySelector('[data-resolution-note]');
+        times.replaceChildren(new Option('—', ''));
+        if (!date) {
+            return;
+        }
+        const url = new URL(form.dataset.availabilityUrl, window.location.origin);
+        url.searchParams.set('doctor_service_id', form.dataset.service);
+        url.searchParams.set('appointment', form.dataset.appointment);
+        url.searchParams.set('date', date);
+        times.disabled = true;
+        try {
+            const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
+            if (!response.ok) {
+                throw new Error(document.documentElement.lang === 'en' ? 'Unable to load available times.' : 'تعذر تحميل الأوقات المتاحة.');
+            }
+            const data = await response.json();
+            if (resolutionRequests.get(form) !== request || form.elements.date.value !== date) {
+                return;
+            }
+            data.slots.forEach(time => times.append(new Option(time, time)));
+            note.textContent = data.note;
+        } catch (error) {
+            if (resolutionRequests.get(form) === request) {
+                note.textContent = error.message;
+            }
+        } finally {
+            if (resolutionRequests.get(form) === request) {
+                times.disabled = form.elements.action.value === 'cancelled';
+            }
+        }
+    };
+
     document.addEventListener('submit', event => {
+        if (event.target.matches('[data-schedule-resolution]') && isDirty()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            window.TheraAlerts?.info(t('save_the_weekly_schedule_changes_before_editing')).catch(() => {});
+            return;
+        }
         if (!event.target.matches('#facility-schedule-exception-form')) {
             return;
         }

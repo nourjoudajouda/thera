@@ -42,10 +42,64 @@ class FacilityAppointmentControllerTest extends TestCase
             ->assertSee('مريض المركز')
             ->assertDontSee('مريض مركز آخر')
             ->assertSee('data-facility-appointment-filters', escape: false)
+            ->assertSee('data-thera-patient-picker-url', escape: false)
+            ->assertSee('data-appointment-new-patient-fields', escape: false)
+            ->assertSee('data-appointment-new-patient-fields hidden disabled', escape: false)
+            ->assertSee('name="patient_mode" value="thera"', escape: false)
+            ->assertSee('data-appointment-patient-mode-choice="thera"', escape: false)
+            ->assertSee('data-appointment-patient-mode-choice="new_thera"', escape: false)
+            ->assertSee('مريض موجود في ثيرا')
+            ->assertSee('المريض غير موجود في ثيرا')
+            ->assertDontSee('مريض جديد — إدخال البيانات أدناه')
             ->assertSee('data-appointment-filters-reset', escape: false)
             ->assertDontSee('>تطبيق<', escape: false)
             ->assertSee(route('facility.appointments.update', $appointment), escape: false)
             ->assertHeader('Cache-Control', 'no-store, private');
+    }
+
+    public function test_appointments_page_renders_english_content_and_ltr_direction(): void
+    {
+        [$facilityUser, $membership, $service, $day] = $this->appointmentScenario();
+        $this->createAppointment($membership, $service, $day, 'English Patient');
+
+        $this->actingAs($facilityUser, 'facility')
+            ->withSession(['facility_locale' => 'en'])
+            ->get(route('facility.appointments.index', ['date' => $day->toDateString()]))
+            ->assertOk()
+            ->assertSee('<html lang="en" dir="ltr">', escape: false)
+            ->assertSee('Reschedule appointments')
+            ->assertSee('Patient / booking number')
+            ->assertSee('Patient already in THERA')
+            ->assertSee('window.facilityAppointmentTranslations', escape: false)
+            ->assertDontSee('إعادة جدولة المواعيد')
+            ->assertDontSee('مريض موجود في ثيرا');
+    }
+
+    public function test_appointments_validation_messages_follow_the_english_facility_locale(): void
+    {
+        [$facilityUser] = $this->appointmentScenario();
+
+        $this->actingAs($facilityUser, 'facility')
+            ->withSession(['facility_locale' => 'en'])
+            ->postJson(route('facility.appointments.store'), [])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.doctor_service_id.0', 'This field is required.')
+            ->assertJsonPath('errors.patient_name.0', 'This field is required.');
+    }
+
+    public function test_availability_preview_follows_the_english_facility_locale(): void
+    {
+        [$facilityUser, , $service, $day] = $this->appointmentScenario();
+
+        $this->actingAs($facilityUser, 'facility')
+            ->withSession(['facility_locale' => 'en'])
+            ->getJson(route('facility.appointments.availability', [
+                'doctor_service_id' => $service->id,
+                'date' => $day->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertJsonPath('status', 'Available')
+            ->assertJsonPath('note', 'Existing appointments are deducted from times and daily capacity. Choosing a time does not reserve it; availability is checked again when saving.');
     }
 
     public function test_receptionist_sees_only_authorized_doctor_appointments(): void
@@ -90,11 +144,13 @@ class FacilityAppointmentControllerTest extends TestCase
                 'time' => '09:00',
                 'patient_name' => 'سارة محمود',
                 'patient_phone' => '+962790001234',
+                'patient_email' => 'sara@example.test',
                 'notes' => 'حجز من الاستقبال',
                 'request_key' => (string) Str::uuid(),
             ])
             ->assertOk()
-            ->assertJson(['message' => 'تم إنشاء الموعد وإشعار الطبيب. لم يُسجل أي تحصيل.', 'refresh' => true]);
+            ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'أُنشئ حسابه'))
+            ->assertJson(['refresh' => true]);
 
         $appointment = DoctorAppointment::query()->where('patient_phone', '+962790001234')->firstOrFail();
         $this->assertSame('facility', $appointment->source);
@@ -140,6 +196,7 @@ class FacilityAppointmentControllerTest extends TestCase
             ->assertJson([
                 'exists' => true,
                 'name' => 'ليان أحمد',
+                'requires_email' => false,
             ])
             ->assertJsonMissingPath('medical_history');
     }

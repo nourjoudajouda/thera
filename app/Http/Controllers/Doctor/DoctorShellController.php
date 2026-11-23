@@ -8,6 +8,7 @@ use App\Models\DoctorExternalReport;
 use App\Models\DoctorPayment;
 use App\Models\DoctorReferral;
 use App\Models\FacilityDoctorInvitation;
+use App\Notifications\DoctorFacilityTerminationChanged;
 use App\Notifications\FacilityAppointmentChanged;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -35,6 +36,19 @@ class DoctorShellController extends Controller
                 'label' => 'دعوات مراكز بانتظار ردك',
                 'icon' => 'domain_add',
                 'url' => route('doctor.account.facility-invitations.index'),
+            ];
+        }
+
+        $membershipChanges = $doctor->unreadNotifications()
+            ->where('type', DoctorFacilityTerminationChanged::class)
+            ->count();
+        if ($membershipChanges > 0) {
+            $items[] = [
+                'key' => 'facility_membership_changes',
+                'count' => $membershipChanges,
+                'label' => 'تحديثات عضويتك في المراكز',
+                'icon' => 'domain_disabled',
+                'url' => route('doctor.practice.schedule'),
             ];
         }
 

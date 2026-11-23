@@ -3,12 +3,12 @@
     $rowPermissions = $permissions[$appointment->doctor_facility_id] ?? [];
     $isRescheduled = (bool) $appointment->was_rescheduled && $appointment->status === 'confirmed';
     $displayStatus = $isRescheduled ? 'rescheduled' : $appointment->status;
-    $statusLabel = match ($displayStatus) { 'rescheduled' => 'أعيدت جدولته', 'confirmed' => 'مؤكد', 'cancelled' => 'ملغى', 'completed' => 'مكتمل', 'no_show' => 'لم يحضر', default => $displayStatus };
+    $statusLabel = __("facility.appointments.statuses.{$displayStatus}");
     $canEdit = in_array('update_appointments', $rowPermissions, true) && $appointment->status === 'confirmed' && ! $appointment->arrived_at && $appointment->starts_at->isFuture();
     $canCheckIn = in_array('check_in_patients', $rowPermissions, true) && $appointment->status === 'confirmed' && ! $appointment->arrived_at && $localStart->isToday();
     $canCancel = in_array('cancel_appointments', $rowPermissions, true) && $appointment->status === 'confirmed';
     $canMarkNoShow = in_array('update_appointments', $rowPermissions, true) && $appointment->status === 'confirmed' && ! $appointment->arrived_at && $appointment->ends_at->isPast();
-    $dateLabel = $localStart->locale('ar')->translatedFormat('D، d M Y');
+    $dateLabel = $localStart->locale(app()->getLocale())->translatedFormat(app()->isLocale('ar') ? 'D، d M Y' : 'D, d M Y');
     $timeLabel = $localStart->format('H:i');
 @endphp
 
@@ -24,7 +24,7 @@
         <td><strong class="rs-primary">{{ $appointment->doctor->name }}</strong></td>
         <td><strong class="rs-primary">{{ $dateLabel }}</strong><span class="rs-secondary" dir="ltr">{{ $timeLabel }}</span></td>
         <td><span class="rs-primary">{{ $appointment->service_name }}</span><span class="rs-secondary" dir="ltr">{{ $appointment->priceForDisplay() }} {{ $appointment->currency }}</span></td>
-        <td><span class="rs-pill {{ $displayStatus }}">{{ $statusLabel }}</span>@if($appointment->arrived_at)<span class="rs-secondary">تم تسجيل الوصول</span>@endif</td>
+        <td><span class="rs-pill {{ $displayStatus }}">{{ $statusLabel }}</span>@if($appointment->arrived_at)<span class="rs-secondary">{{ __('facility.appointments.row.arrival_registered') }}</span>@endif</td>
         <td>@include('facility.appointments.partials.actions')</td>
     </tr>
 @endif

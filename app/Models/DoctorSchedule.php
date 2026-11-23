@@ -91,6 +91,11 @@ class DoctorSchedule extends Model
         if ($membership->membership_status !== DoctorFacility::STATUS_ACTIVE || ! $membership->facility->is_active) {
             $missing[] = 'عضوية الطبيب والمنشأة يجب أن تكونا نشطتين.';
         }
+        if (! $membership->acceptsBookingsOn($date)) {
+            $missing[] = $membership->termination_effective_on
+                ? 'تنتهي علاقة الطبيب بالمركز في '.$membership->termination_effective_on->format('Y/m/d').'، ولا يمكن إنشاء حجز في هذا التاريخ.'
+                : 'عضوية الطبيب لا تقبل حجوزات جديدة.';
+        }
         if (! $membership->facility->bookings_enabled) {
             $missing[] = 'حجوزات المنشأة غير مفعّلة؛ راجع إدارة المنشأة.';
         }
