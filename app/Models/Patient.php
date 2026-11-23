@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-#[Fillable(['user_id', 'name', 'phone', 'phone_verified_at', 'is_active', 'booking_enabled', 'birth_date', 'gender', 'address', 'health_information'])]
+#[Fillable(['user_id', 'name', 'phone', 'phone_verified_at', 'is_active', 'booking_enabled', 'birth_date', 'gender', 'address', 'health_information', 'personal_information'])]
 class Patient extends Model
 {
     /** @use HasFactory<PatientFactory> */
@@ -33,7 +33,7 @@ class Patient extends Model
 
     protected function casts(): array
     {
-        return ['birth_date' => 'immutable_date', 'health_information' => 'array', 'phone_verified_at' => 'immutable_datetime', 'is_active' => 'boolean', 'booking_enabled' => 'boolean'];
+        return ['birth_date' => 'immutable_date', 'health_information' => 'array', 'personal_information' => 'array', 'phone_verified_at' => 'immutable_datetime', 'is_active' => 'boolean', 'booking_enabled' => 'boolean'];
     }
 
     public function user(): BelongsTo
