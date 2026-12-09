@@ -1,0 +1,64 @@
+name: Deploy Thera
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thera-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.THERA_AUTO_DEPLOY == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, mbstring, pdo_sqlite
+          coverage: none
+      - name: Build frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Run application tests
+        run: |
+          composer install --no-interaction --prefer-dist
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+          vendor/bin/phpunit
+      - name: Deploy to production
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.THERA_DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.THERA_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_SSH_KEY:?Configure THERA_DEPLOY_SSH_KEY}"
+          : "${DEPLOY_KNOWN_HOSTS:?Configure THERA_DEPLOY_KNOWN_HOSTS}"
+          umask 077
+          temporary_directory=$(mktemp -d)
+          trap 'rm -rf -- "$temporary_directory"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$temporary_directory/identity"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$temporary_directory/known_hosts"
+          ssh_options=(-i "$temporary_directory/identity" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$temporary_directory/known_hosts")
+          host=nourjouda@189.105.49.92
+          release="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          umask 022
+          mkdir "$temporary_directory/package"
+          git archive HEAD | tar -xf - -C "$temporary_directory/package"
+          cp -r public/build "$temporary_directory/package/public/"
+          tar -czf - -C "$temporary_directory/package" . |
+            ssh "${ssh_options[@]}" "$host" "deploy $release"
