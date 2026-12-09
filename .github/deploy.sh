@@ -28,11 +28,15 @@ mkdir -p "$deployment/storage/app/"{private,public} "$deployment/storage/framewo
 mv storage "$release/storage-skeleton"
 ln -s "$deployment/storage" storage
 ln -s "$deployment/storage/app/public" public/storage
+chmod g+w bootstrap/cache
 
 composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
-php artisan config:cache --no-interaction
+(umask 0027; php artisan config:cache --no-interaction)
+chmod 640 bootstrap/cache/config.php
 php artisan migrate --force --no-interaction
 
+next_public="$deployment/.public-$release_id"
+ln -s "$release/public" "$next_public"
 previous_public=
 if [[ -L "$deployment/public" ]]; then
     previous_public=$(readlink "$deployment/public")
@@ -40,8 +44,6 @@ else
     rmdir "$deployment/public"
 fi
 
-next_public="$deployment/.public-$release_id"
-ln -s "$release/public" "$next_public"
 mv -Tf "$next_public" "$deployment/public"
 
 if ! curl --fail --silent --show-error --max-time 15 --resolve thera2026.com:443:127.0.0.1 https://thera2026.com/up >/dev/null; then
