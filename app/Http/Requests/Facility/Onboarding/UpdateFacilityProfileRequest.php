@@ -35,6 +35,7 @@ class UpdateFacilityProfileRequest extends FormRequest
             'area' => ['nullable', 'string', 'max:95'],
             'address' => [$requiredRule, 'string', 'max:220'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=1600,max_height=1600'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:4096', 'dimensions:max_width=2400,max_height=2400'],
             'latitude' => [$requiredRule, 'numeric', 'between:-90,90'],
             'longitude' => [$requiredRule, 'numeric', 'between:-180,180'],
             'location_url' => ['nullable', 'url:http,https', 'max:500'],

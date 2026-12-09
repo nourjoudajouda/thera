@@ -42,7 +42,7 @@ class DoctorScheduleControllerTest extends TestCase
         $this->assertSame(1, $schedule->revision);
         $this->get(route('doctor.practice.schedule'))->assertOk()->assertViewHas('schedule', fn ($value) => $value->id === $schedule->id)
             ->assertViewHas('summary', fn ($summary) => $summary['days'] === 1 && $summary['hours'] === 4.5 && $summary['breaks'] === 1)
-            ->assertSee('bootstrap@5.3.3', false)->assertSee('schedule-mobile-list', false)->assertSee('select2@4.1.0', false);
+            ->assertSee('bootstrap@5.3.3', false)->assertSee('id="weekly-schedule-body"', false)->assertSee('select2@4.1.0', false);
     }
 
     public function test_doctor_sees_a_combined_weekly_overview_for_every_active_facility(): void

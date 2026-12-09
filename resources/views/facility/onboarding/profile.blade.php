@@ -68,6 +68,15 @@
                     <div class="facility-form-full facility-logo-field">
                         <div class="facility-logo-preview">@if($facility->logoUrl())<img src="{{ $facility->logoUrl() }}" alt="{{ __('شعار') }} {{ $facility->name }}">@else<span class="material-symbols-outlined">add_photo_alternate</span>@endif</div>
                         <div><label for="logo">{{ __('شعار المنشأة') }}</label><input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp" class="@error('logo') is-invalid @enderror"><small>JPG {{ __('أو PNG أو WEBP، وبحجم أقصى 2 ميجابايت.') }}</small>@error('logo')<span class="facility-field-error">{{ $message }}</span>@enderror</div>
+                        <div>
+                            <label for="photo">{{ __('صورة مبنى المنشأة') }}</label>
+                            @if ($facility->photoUrl())
+                                <img src="{{ $facility->photoUrl() }}" alt="{{ __('صورة مبنى المنشأة الحالية') }}" width="120">
+                            @endif
+                            <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="@error('photo') is-invalid @enderror">
+                            <small>{{ __('JPG أو PNG أو WEBP، وبحجم أقصى 4 ميجابايت.') }}</small>
+                            @error('photo')<span class="facility-field-error">{{ $message }}</span>@enderror
+                        </div>
                     </div>
                     <div class="facility-form-full">
                         <label for="name">{{ __('اسم المنشأة الرسمي') }} <span aria-hidden="true">*</span></label>

@@ -15,6 +15,8 @@
     <link rel="stylesheet" href="{{ asset('css/thera-brand.css') }}">
     <link rel="stylesheet" href="{{ asset('css/thera-select2.css') }}">
     <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+
+<link rel="stylesheet" href="{{ asset('css/thera-tables.css') }}?v={{ filemtime(public_path('css/thera-tables.css')) }}">
     @stack('styles')
 </head>
 <body class="admin-app">
@@ -29,6 +31,7 @@
             @yield('content')
         </main>
     </div>
+    @stack('review-modals')
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
@@ -36,6 +39,14 @@
     @include('alerts')
     <script src="{{ asset('js/thera-filters.js') }}" defer></script>
     <script src="{{ asset('js/admin-shell.js') }}" defer></script>
+    @if($errors->any() && old('review_modal'))
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const modal = document.getElementById(@js(old('review_modal')));
+            if (modal?.classList.contains('admin-review-modal')) bootstrap.Modal.getOrCreateInstance(modal).show();
+        });
+    </script>
+    @endif
     @stack('scripts')
 </body>
 </html>

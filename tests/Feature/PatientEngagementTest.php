@@ -9,6 +9,7 @@ use App\Models\DoctorPatient;
 use App\Models\DoctorPrescription;
 use App\Models\DoctorService;
 use App\Models\DoctorVisit;
+use App\Models\FacilityUser;
 use App\Models\NotificationDelivery;
 use App\Models\Patient;
 use App\Models\PatientDelegation;
@@ -18,8 +19,10 @@ use App\Models\PatientReview;
 use App\Services\PatientNotificationPublisher;
 use App\Services\PatientPushSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -81,17 +84,27 @@ class PatientEngagementTest extends TestCase
 
     public function test_favorites_and_review_moderation_require_completed_visit(): void
     {
+        Storage::fake('public');
         $patient = Patient::factory()->bookable()->create();
         $service = DoctorService::factory()->create(['is_active' => true]);
         $doctor = $service->doctorFacility->doctor;
         $doctor->update(['verification_status' => 'verified']);
         $service->doctorFacility->facility->update(['is_active' => true, 'bookings_enabled' => true]);
+        $facility = $service->doctorFacility->facility;
+        $facilityUser = FacilityUser::factory()->create(['facility_id' => $facility->id, 'role' => 'owner']);
+        $this->actingAs($facilityUser, 'facility')->put(route('facility.onboarding.profile.update'), [
+            'intent' => 'draft',
+            'photo' => UploadedFile::fake()->image('building.png', 1000, 600),
+        ])->assertRedirect(route('facility.onboarding.profile.edit'));
+        $facility->refresh();
+        Storage::disk('public')->assertExists($facility->photo_path);
         $file = DoctorPatient::factory()->create(['doctor_id' => $doctor->id, 'patient_id' => $patient->id]);
         $appointment = DoctorAppointment::factory()->create(['doctor_id' => $doctor->id, 'doctor_patient_id' => $file->id, 'doctor_facility_id' => $service->doctor_facility_id, 'arrived_at' => now()]);
         $this->actingAs($patient->user, 'sanctum');
         $this->putJson('/api/v1/favorites/'.$doctor->id)->assertOk()->assertJsonCount(1, 'data');
         $url = '/api/v1/patients/'.$patient->public_id.'/appointments/'.$appointment->id.'/review';
         $this->putJson($url, ['rating' => 5, 'comment' => 'خدمة جيدة'])->assertNotFound();
+        $this->putJson($url, ['target' => 'facility', 'rating' => 5])->assertNotFound();
         DoctorVisit::factory()->create(['doctor_appointment_id' => $appointment->id, 'status' => 'completed', 'closed_at' => now(), 'content' => ['assessment' => 'تقييم موثق']]);
         $appointment->update(['status' => 'completed']);
         $this->putJson($url, ['rating' => 5, 'comment' => 'خدمة جيدة'])->assertOk()->assertJsonPath('data.status', 'pending');
@@ -99,6 +112,40 @@ class PatientEngagementTest extends TestCase
         $review = PatientReview::sole();
         $this->actingAs(Admin::factory()->create(), 'admin')->patch(route('admin.patient-reviews.update', $review), ['status' => 'approved', 'reason' => 'محتوى مناسب للنشر'])->assertRedirect();
         $this->actingAs($patient->user, 'sanctum')->getJson('/api/v1/doctors')->assertJsonPath('data.0.doctor.published_reviews_count', 1);
+        $this->putJson($url, ['rating' => 4, 'comment' => 'تقييم معدّل'])->assertOk()->assertJsonPath('data.status', 'pending');
+        $this->assertDatabaseCount('patient_reviews', 1);
+        $this->assertDatabaseHas('patient_reviews', ['id' => $review->id, 'rating' => 4, 'status' => 'pending', 'reviewed_by' => null, 'review_reason' => null]);
+        $this->getJson('/api/v1/doctors')->assertOk()->assertJsonPath('data.0.doctor.published_reviews_count', 0);
+        $this->actingAs(Admin::factory()->create(), 'admin')->patch(route('admin.patient-reviews.update', $review), ['status' => 'rejected', 'reason' => 'اختبار رفض المحتوى المعدّل'])->assertRedirect();
+        $this->actingAs($patient->user, 'sanctum')->getJson('/api/v1/doctors')->assertOk()->assertJsonPath('data.0.doctor.published_reviews_count', 0);
+
+        $facilityReviewId = $this->putJson($url, ['target' => 'facility', 'rating' => 3, 'comment' => 'تقييم الاستقبال'])
+            ->assertOk()->assertJsonPath('data.status', 'pending')->json('data.id');
+        $this->getJson('/api/v1/doctors')->assertOk()
+            ->assertJsonPath('data.0.facility.photo_url', $facility->photoUrl())
+            ->assertJsonPath('data.0.facility.patient_rating', null)
+            ->assertJsonPath('data.0.facility.published_reviews_count', 0);
+        $this->actingAs(Admin::factory()->create(), 'admin')
+            ->get(route('admin.patient-reviews.index', ['target' => 'facility']))->assertOk()->assertSee('تقييم الاستقبال');
+        $this->patch(route('admin.facility-reviews.update', $facilityReviewId), ['status' => 'approved', 'reason' => 'مناسب للنشر'])->assertRedirect();
+        $publishedFacility = $this->actingAs($patient->user, 'sanctum')->getJson('/api/v1/doctors')
+            ->assertOk()
+            ->assertJsonPath('data.0.facility.photo_url', $facility->photoUrl())
+            ->assertJsonPath('data.0.facility.published_reviews_count', 1)
+            ->assertJsonPath('data.0.doctor.published_reviews_count', 0);
+        $this->assertSame(3.0, (float) $publishedFacility->json('data.0.facility.patient_rating'));
+    }
+
+    public function test_inactive_admin_cannot_read_or_moderate_patient_reviews(): void
+    {
+        $review = PatientReview::factory()->create();
+        $admin = Admin::factory()->inactive()->create();
+
+        $this->actingAs($admin, 'admin')->get(route('admin.patient-reviews.index'))->assertForbidden();
+        $this->patch(route('admin.patient-reviews.update', $review), ['status' => 'approved', 'reason' => 'محاولة من حساب موقوف'])->assertForbidden();
+
+        $this->assertDatabaseHas('patient_reviews', ['id' => $review->id, 'status' => 'pending', 'reviewed_by' => null, 'review_reason' => null]);
+        $this->assertDatabaseCount('patient_access_events', 0);
     }
 
     public function test_push_sender_uses_generic_preview_and_does_not_send_after_revocation(): void

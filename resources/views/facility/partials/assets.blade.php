@@ -20,3 +20,5 @@
 <script src="{{ asset('js/facility-ajax.js') }}" defer></script>
 <script src="{{ asset('js/facility-onboarding-services.js') }}" defer></script>
 <script src="{{ asset('js/facility-verification.js') }}" defer></script>
+
+<link rel="stylesheet" href="{{ asset('css/thera-tables.css') }}?v={{ filemtime(public_path('css/thera-tables.css')) }}">

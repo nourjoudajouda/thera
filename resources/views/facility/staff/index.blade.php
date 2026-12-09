@@ -34,12 +34,12 @@
         <div class="facility-alert facility-alert-success" role="status"><span class="material-symbols-outlined">check_circle</span>{{ session('status') }}</div>
     @endif
 
-    <section class="facility-doctor-metrics facility-team-metrics" aria-label="{{ __('ملخص طاقم المركز') }}">
-        <article class="facility-doctor-metric is-total"><span class="material-symbols-outlined">groups</span><div><strong>{{ $counts['total'] }}</strong><span>{{ __('إجمالي الحسابات') }}</span><small>{{ __('بما فيها حساب المالك') }}</small></div></article>
-        <article class="facility-doctor-metric is-active"><span class="material-symbols-outlined">verified_user</span><div><strong>{{ $counts['active'] }}</strong><span>{{ __('حسابات نشطة') }}</span><small>{{ __('يمكنها تسجيل الدخول الآن') }}</small></div></article>
-        <article class="facility-doctor-metric is-pending"><span class="material-symbols-outlined">support_agent</span><div><strong>{{ $counts['reception'] }}</strong><span>{{ __('موظفو استقبال') }}</span><small>{{ __('للتشغيل والمواعيد') }}</small></div></article>
-        <article class="facility-doctor-metric is-suspended"><span class="material-symbols-outlined">admin_panel_settings</span><div><strong>{{ $counts['administrative'] }}</strong><span>{{ __('أدوار إدارية') }}</span><small>{{ __('مالك ومديرون ومشرفون') }}</small></div></article>
-    </section>
+    <section class="thera-summary facility-doctor-metrics facility-team-metrics" aria-label="{{ __('ملخص طاقم المركز') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
+        <tr><th scope="row">{{ __('إجمالي الحسابات') }}</th><td><div><strong>{{ $counts['total'] }}</strong><small>{{ __('بما فيها حساب المالك') }}</small></div></td></tr>
+        <tr><th scope="row">{{ __('حسابات نشطة') }}</th><td><div><strong>{{ $counts['active'] }}</strong><small>{{ __('يمكنها تسجيل الدخول الآن') }}</small></div></td></tr>
+        <tr><th scope="row">{{ __('موظفو استقبال') }}</th><td><div><strong>{{ $counts['reception'] }}</strong><small>{{ __('للتشغيل والمواعيد') }}</small></div></td></tr>
+        <tr><th scope="row">{{ __('أدوار إدارية') }}</th><td><div><strong>{{ $counts['administrative'] }}</strong><small>{{ __('مالك ومديرون ومشرفون') }}</small></div></td></tr>
+    </tbody></table></div></section>
 
     <div class="facility-membership-note facility-team-scope-note" role="note">
         <span class="material-symbols-outlined">shield_lock</span>

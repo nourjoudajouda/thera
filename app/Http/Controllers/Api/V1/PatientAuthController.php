@@ -72,8 +72,10 @@ class PatientAuthController extends Controller
     {
         abort_unless($this->development(), 503, 'لم يتم تفعيل مزود توثيق الهاتف للإنتاج.');
         $patient = $this->patient($request);
-        $code = (string) random_int(100000, 999999);
-        Cache::put('patient-phone:'.$patient->id, ['hash' => Hash::make($code), 'phone' => $patient->phone], now()->addMinutes(5));
+        $configuredCode = (string) config('patient.development_verification_code');
+        $usesFixedCode = app()->environment(['local', 'testing']) && preg_match('/^[0-9]{6}$/D', $configuredCode) === 1;
+        $code = $usesFixedCode ? $configuredCode : (string) random_int(100000, 999999);
+        Cache::put('patient-phone:'.$patient->id, ['hash' => Hash::make($code), 'phone' => $patient->phone, 'local_only' => $usesFixedCode], now()->addMinutes(5));
 
         return response()->json(['data' => ['development_code' => $code, 'expires_in' => 300]])->header('Cache-Control', 'no-store');
     }
@@ -87,7 +89,7 @@ class PatientAuthController extends Controller
         RateLimiter::hit($key.':attempts', 300);
         $ok = Cache::lock($key.':lock', 10)->block(3, function () use ($patient, $key, $data): bool {
             $stored = Cache::get($key);
-            if ($patient->phone_verified_at || ! $stored || $stored['phone'] !== $patient->phone || ! Hash::check($data['code'], $stored['hash'])) {
+            if ($patient->phone_verified_at || ! $stored || $stored['phone'] !== $patient->phone || (($stored['local_only'] ?? false) && ! app()->environment(['local', 'testing'])) || ! Hash::check($data['code'], $stored['hash'])) {
                 return false;
             }
             Cache::forget($key);

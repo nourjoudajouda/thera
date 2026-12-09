@@ -1,0 +1,114 @@
+/* All workspace data lists retain their table layout at every viewport width. */
+:where(.admin-app, .facility-workspace-body, body:has(#main-content-layout), body:has(#main-content)) :is(.table-responsive, .document-table-desktop, .patient-desktop-table, .template-visits-table-scroll, .rs-table-wrap, .facility-doctors-table-wrap, .fq-table-wrap) {
+    display: block !important;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+}
+
+:where(.admin-app, .facility-workspace-body, body:has(#main-content-layout), body:has(#main-content)) main table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: start;
+}
+
+:where(.admin-app, .facility-workspace-body, body:has(#main-content-layout), body:has(#main-content)) main :is(th, td) {
+    vertical-align: middle;
+}
+
+.thera-data-table {
+    width: 100%;
+    color: inherit;
+    background: var(--facility-surface, #fff);
+    font-size: 14px;
+    border-collapse: collapse;
+    text-align: start;
+}
+
+.thera-data-table :is(th, td) {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--facility-border, #e2e8f0);
+    text-align: start;
+    vertical-align: middle;
+}
+
+.thera-data-table thead th {
+    background: var(--facility-surface-muted, #f8fafc);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.thera-data-table tbody tr:last-child > * { border-bottom: 0; }
+.thera-data-table tbody tr:hover { background: var(--facility-surface-muted, #f8fafc); }
+.thera-data-table small { display: block; color: #64748b; }
+.thera-data-table .thera-empty-cell { padding: 36px 16px; text-align: center; color: #64748b; }
+.thera-data-table .thera-record-actions { min-width: 170px; }
+.thera-data-table .thera-record-actions .btn { margin-block: 3px; }
+.thera-summary { display: block !important; padding: 0 !important; background: var(--facility-surface, #fff); border: 1px solid var(--facility-border, #e2e8f0); border-radius: 17px; overflow: hidden; margin-bottom: 20px; }
+.thera-summary-table th:first-child { width: 55%; }
+.thera-summary-table td strong { font-size: 16px; }
+.thera-summary-table td small { display: inline; }
+.admin-app .admin-decision-cell { min-width: 140px; width: 150px; white-space: normal; }
+.admin-app .admin-comment-cell { min-width: 220px; max-width: 420px; overflow-wrap: anywhere; }
+.admin-app .admin-transfers-table { min-width: 940px; }
+.admin-app :is(.admin-panel, .page-card) { border-radius: 17px; border: 1px solid #dce7f2; box-shadow: 0 4px 18px rgb(15 23 42 / 3%); }
+.admin-app .admin-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+.admin-app .table thead th { height: 43px; padding: 11px 13px; background: #f8fbfe; color: #71839b; font-size: 11px; font-weight: 800; white-space: nowrap; border-bottom: 1px solid #e8eef5; }
+.admin-app .table tbody > tr > * { padding: 14px 13px; border-color: #e8eef5; font-size: 13px; }
+.admin-app .table tbody td small { font-size: 11px; line-height: 1.8; }
+.admin-app .table tbody tr:hover > * { background: #fbfdff; }
+.admin-app .admin-transfers-table .status-badge { font-size: 10px; padding: 5px 8px; }
+.admin-row-action { display: inline-flex; min-height: 34px; align-items: center; justify-content: center; gap: 5px; border: 1px solid #bae6fd; border-radius: 9px; background: #f0f9ff; padding: 0 10px; color: #0284c7; font: 800 12px Tajawal, sans-serif; white-space: nowrap; }
+.admin-row-action:hover { border-color: #38bdf8; background: #e0f2fe; }
+.admin-row-action .material-symbols-outlined { font-size: 18px; }
+.admin-table-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 17px; background: #fbfdff; border-bottom: 1px solid #e7eef5; }
+.admin-table-filters .form-label { margin: 0; color: #64748b; font-size: 12px; font-weight: 700; }
+.admin-table-filters .form-select { width: 230px; min-height: 42px; border-radius: 10px; font-size: 12px; }
+.admin-table-filters .btn { min-height: 42px; border-radius: 10px; padding-inline: 20px; }
+.admin-table-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 4px; color: #71839b; font-size: 12px; }
+.admin-review-modal .modal-content { border: 1px solid #dce7f2; border-radius: 20px; overflow: hidden; box-shadow: 0 22px 70px rgb(15 23 42 / 18%); }
+.admin-review-modal .modal-header { padding: 20px 24px; background: #fbfdff; border-bottom: 1px solid #e6edf5; gap: 16px; }
+.admin-review-modal .modal-title { font-size: 19px; font-weight: 800; color: #152942; }
+.admin-review-modal .modal-header p { margin: 5px 0 0; color: #718198; font-size: 12px; line-height: 1.8; }
+.admin-review-modal .modal-body { padding: 22px 24px; }
+.admin-review-modal .modal-footer { padding: 16px 24px; background: #fbfdff; border-top: 1px solid #e6edf5; gap: 8px; }
+.admin-review-modal .form-label { font-size: 13px; font-weight: 700; color: #334155; }
+.admin-review-modal .form-control { min-height: 42px; border: 1px solid #d5e1ee; border-radius: 10px; font-size: 13px; }
+.admin-review-modal .btn { min-height: 40px; border-radius: 10px; font-size: 13px; font-weight: 700; }
+.admin-review-modal .thera-data-table :is(th,td) { padding: 10px 12px; font-size: 13px; }
+.admin-review-modal .thera-data-table th { width: 35%; color: #71839b; font-weight: 600; }
+.admin-review-comment { padding-bottom: 18px; border-bottom: 1px solid #e6edf5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-review-result p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+.admin-review-result small { color: #718198; }
+html[data-facility-theme="dark"] :is(.thera-data-table, .thera-summary) { background: var(--facility-dark-panel); color: var(--facility-text); }
+html[data-facility-theme="dark"] .thera-data-table :is(thead th, tbody tr:hover) { background: var(--facility-dark-raised); }
+html[data-facility-theme="dark"] .thera-data-table small { color: var(--facility-muted); }
+.dark .thera-data-table { background: #182538; color: #e3edf7; }
+.dark .thera-data-table :is(th,td) { border-color: #304158; }
+.dark .thera-data-table :is(thead th, tbody tr:hover) { background: #213148; }
+
+@media (max-width: 991.98px) {
+    :where(.admin-app, .facility-workspace-body, body:has(#main-content-layout), body:has(#main-content)) main :is(.table-responsive, .document-table-desktop, .patient-desktop-table, .template-visits-table-scroll, .rs-table-wrap, .facility-doctors-table-wrap, .fq-table-wrap) > table {
+        min-width: 760px;
+    }
+    :where(.admin-app, .facility-workspace-body, body:has(#main-content-layout), body:has(#main-content)) main .table-responsive > .thera-summary-table { min-width: 320px; }
+    .admin-review-modal .modal-dialog { margin: 12px auto; width: calc(100% - 24px); }
+    .admin-review-modal :is(.modal-header, .modal-body, .modal-footer) { padding: 16px; }
+    .admin-table-footer { align-items: start; flex-direction: column; }
+}
+
+.admin-app main .admin-review-modal .table-responsive > table { min-width: 0; }
+.admin-app .admin-review-modal .table-responsive th { white-space: normal; }
+
+.admin-filter-refresh { display: inline-flex; width: 42px; height: 42px; align-items: center; justify-content: center; border: 1px solid #d5e1ee; border-radius: 10px; background: #fff; color: #71839b; cursor: pointer; }
+.admin-filter-refresh:hover { border-color: #38bdf8; background: #f0f9ff; color: #0284c7; }
+.admin-filter-refresh .material-symbols-outlined { font-size: 21px; }
+.admin-filter-refresh:focus-visible, .admin-row-action:focus-visible { outline: 3px solid #7dd3fc; outline-offset: 2px; }
+.admin-app .admin-stacked-cell, .admin-app .admin-stack-heading { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 4px; text-align: start; }
+.admin-app .admin-stacked-cell { min-width: 135px; }
+.admin-app .admin-stack-heading small { font: inherit; color: inherit; }
+.admin-app .admin-stacked-cell > * { margin: 0; }

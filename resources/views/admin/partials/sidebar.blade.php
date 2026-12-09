@@ -16,9 +16,9 @@
         ],
         'المالية' => [
             ['label' => 'نظرة مالية عامة', 'icon' => 'account_balance_wallet'],
-            ['label' => 'عربونات الحجوزات', 'icon' => 'database'],
+            ['label' => 'حوالات المرضى', 'icon' => 'account_balance', 'route' => 'admin.patient-bank-transfers.index', 'active' => 'admin.patient-bank-transfers.*'],
             ['label' => 'المعاملات', 'icon' => 'receipt_long'],
-            ['label' => 'الاستردادات', 'icon' => 'sync'],
+            ['label' => 'الاستردادات', 'icon' => 'sync', 'route' => 'admin.patient-refunds.index', 'active' => 'admin.patient-refunds.*'],
             ['label' => 'التسويات', 'icon' => 'check_circle'],
             ['label' => 'رسوم المنصة', 'icon' => 'percent'],
             ['label' => 'المبالغ المستحقة', 'icon' => 'schedule'],

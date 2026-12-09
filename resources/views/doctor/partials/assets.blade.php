@@ -103,3 +103,5 @@
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="{{ asset('js/thera-select2.js') }}"></script>
+
+<link rel="stylesheet" href="{{ asset('css/thera-tables.css') }}?v={{ filemtime(public_path('css/thera-tables.css')) }}">

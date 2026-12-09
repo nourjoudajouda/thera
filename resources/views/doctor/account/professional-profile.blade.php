@@ -50,7 +50,7 @@
       height: 0;
       display: none;
     }
-    
+
     #app-sidebar {
       transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     }
@@ -546,11 +546,12 @@ body.onboarding-profile-mode [data-onboarding-required="1"]::after{
 <div class="flex flex-col xl:flex-row xl:items-center gap-5">
 <div class="flex items-center gap-4 min-w-0 flex-1">
 <div class="relative shrink-0">
-<div class="w-[78px] h-[78px] rounded-2xl bg-gradient-to-br from-[#E6F4FE] to-[#EEF2FF] border border-[#D8E8F6] flex items-center justify-center text-[#0466F1] text-2xl font-extrabold overflow-hidden" id="avatar-preview">{{ mb_substr($doctor->name, 0, 2) }}</div>
+<div class="w-[78px] h-[78px] rounded-2xl bg-gradient-to-br from-[#E6F4FE] to-[#EEF2FF] border border-[#D8E8F6] flex items-center justify-center text-[#0466F1] text-2xl font-extrabold overflow-hidden" id="avatar-preview">@if($doctor->photoUrl())<img src="{{ $doctor->photoUrl() }}" class="w-full h-full object-cover" alt="صورة الطبيب">@else{{ mb_substr($doctor->name, 0, 2) }}@endif</div>
 <button class="absolute -bottom-2 -left-2 w-8 h-8 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-600 hover:text-[#0495F6]" id="avatar-button" title="تغيير الصورة" type="button">
 <span class="material-symbols-outlined text-[18px]">photo_camera</span>
 </button>
-<input accept="image/*" class="hidden" id="avatar-input" type="file"/>
+<input accept="image/jpeg,image/png,image/webp" class="hidden" id="avatar-input" name="photo" form="professional-profile-form" type="file"/>
+@error('photo')<div class="text-danger small">{{ $message }}</div>@enderror
 </div>
 <div class="min-w-0">
 <div class="flex flex-wrap items-center gap-2 mb-1">
@@ -616,7 +617,7 @@ body.onboarding-profile-mode [data-onboarding-required="1"]::after{
 </div>
 </div>
 <!-- BASIC -->
-<form action="{{ route('doctor.account.professional-profile.update') }}" class="professional-profile-form" id="professional-profile-form" method="POST">
+<form action="{{ route('doctor.account.professional-profile.update') }}" class="professional-profile-form" id="professional-profile-form" method="POST" enctype="multipart/form-data">
 @csrf
 @method('PUT')
 <input name="onboarding" type="hidden" value="{{ request()->boolean('onboarding') ? 1 : 0 }}"/>

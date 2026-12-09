@@ -28,13 +28,13 @@
             <h2 id="facility-summary-title">{{ __('facility.dashboard.today_summary') }}</h2>
             <span>{{ __('facility.dashboard.live_data') }}</span>
         </header>
-        <div class="facility-metrics">
-            <article class="facility-metric is-blue"><div class="facility-metric-top"><span>{{ __('facility.dashboard.metrics.appointments') }}</span><span class="material-symbols-outlined">calendar_month</span></div><strong>{{ $counts['appointments'] }}</strong><small>{{ __('facility.dashboard.metrics.appointments_hint') }}</small></article>
-            <article class="facility-metric is-amber"><div class="facility-metric-top"><span>{{ __('facility.dashboard.metrics.working_doctors') }}</span><span class="material-symbols-outlined">stethoscope</span></div><strong>{{ $counts['doctors'] }} <small>/ {{ $counts['doctors_total'] }}</small></strong><small>{{ __('facility.dashboard.metrics.working_doctors_hint') }}</small></article>
-            <article class="facility-metric is-emerald"><div class="facility-metric-top"><span>{{ __('facility.dashboard.metrics.available_capacity') }}</span><span class="material-symbols-outlined">schedule</span></div><strong>{{ $counts['capacity'] }}</strong><small>{{ __('facility.dashboard.metrics.available_capacity_hint') }}</small></article>
-            <article class="facility-metric is-violet"><div class="facility-metric-top"><span>{{ __('facility.dashboard.metrics.expected_patients') }}</span><span class="material-symbols-outlined">groups</span></div><strong>{{ $counts['expected'] }}</strong><small>{{ __('facility.dashboard.metrics.expected_patients_hint') }}</small></article>
-            <article class="facility-metric is-cyan"><div class="facility-metric-top"><span>{{ __('facility.dashboard.metrics.completed_visits') }}</span><span class="material-symbols-outlined">how_to_reg</span></div><strong>{{ $counts['completed'] }}</strong><small>{{ __('facility.dashboard.metrics.completed_visits_hint') }}</small></article>
-        </div>
+        <div class="thera-summary facility-metrics"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
+            <tr><th scope="row">{{ __('facility.dashboard.metrics.appointments') }}</th><td><div class="facility-metric-top"></div><strong>{{ $counts['appointments'] }}</strong><small>{{ __('facility.dashboard.metrics.appointments_hint') }}</small></td></tr>
+            <tr><th scope="row">{{ __('facility.dashboard.metrics.working_doctors') }}</th><td><div class="facility-metric-top"></div><strong>{{ $counts['doctors'] }} <small>/ {{ $counts['doctors_total'] }}</small></strong><small>{{ __('facility.dashboard.metrics.working_doctors_hint') }}</small></td></tr>
+            <tr><th scope="row">{{ __('facility.dashboard.metrics.available_capacity') }}</th><td><div class="facility-metric-top"></div><strong>{{ $counts['capacity'] }}</strong><small>{{ __('facility.dashboard.metrics.available_capacity_hint') }}</small></td></tr>
+            <tr><th scope="row">{{ __('facility.dashboard.metrics.expected_patients') }}</th><td><div class="facility-metric-top"></div><strong>{{ $counts['expected'] }}</strong><small>{{ __('facility.dashboard.metrics.expected_patients_hint') }}</small></td></tr>
+            <tr><th scope="row">{{ __('facility.dashboard.metrics.completed_visits') }}</th><td><div class="facility-metric-top"></div><strong>{{ $counts['completed'] }}</strong><small>{{ __('facility.dashboard.metrics.completed_visits_hint') }}</small></td></tr>
+        </tbody></table></div></div>
     </section>
 
     <div class="facility-dashboard-grid">

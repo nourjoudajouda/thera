@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->redirectGuestsTo(
             fn (Request $request): string => match (true) {
+                $request->is('department', 'department/*') => route('department.login'),
                 $request->is('admin/*'), $request->is('admin') => route('admin.login'),
                 $request->is('medical-center/*'), $request->is('medical-center') => route('facility.login'),
                 default => route('doctor.login'),
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
         $middleware->redirectUsersTo(
             fn (Request $request): string => match (true) {
+                $request->is('department', 'department/*') => route('department.workspace'),
                 $request->is('admin/*'), $request->is('admin') => route('admin.dashboard'),
                 $request->is('medical-center/*'), $request->is('medical-center') => route('facility.dashboard'),
                 default => route('doctor.dashboard'),

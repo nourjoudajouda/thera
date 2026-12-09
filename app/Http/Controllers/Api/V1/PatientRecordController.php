@@ -21,10 +21,10 @@ class PatientRecordController extends Controller
 
     public function index(Request $request, PatientRecordReader $reader): JsonResponse
     {
-        $data = $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
+        $data = $request->validate(['page' => ['nullable', 'integer', 'min:1'], 'diagnostic_kind' => ['nullable', 'in:lab,radiology']]);
         $patient = $this->patient($request);
         $patient->recordAccess('medical_timeline_read', $request->user()->id);
-        $rows = collect($reader->records($patient));
+        $rows = collect($reader->records($patient, $data['diagnostic_kind'] ?? null));
         $page = (int) ($data['page'] ?? 1);
 
         return response()->json(['data' => $rows->forPage($page, 25)->values(), 'meta' => ['current_page' => $page, 'last_page' => max(1, (int) ceil($rows->count() / 25))]])->header('Cache-Control', 'private, no-store');

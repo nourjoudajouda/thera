@@ -67,16 +67,12 @@
         <div class="fr-filter-actions"><button type="submit" class="facility-primary-button">{{ __('تطبيق الفلاتر') }}</button><a class="facility-secondary-button" href="{{ route('facility.reports.index', ['report' => $report]) }}">{{ __('إعادة ضبط') }}</a></div>
     </form>
     @if($errors->any())<div class="facility-alert facility-alert-error" role="alert">{{ $errors->first() }}</div>@endif
-    <section class="fr-totals" aria-label="{{ __('الإجماليات حسب العملة') }}">
-        @forelse($totals as $total)<article><header><strong>{{ $total->currency }}</strong><span>{{ $total->records_count }} {{ __('سجل') }}</span></header><dl>
-            @if($report === 'collections')
-                @foreach(['collected_minor' => 'إجمالي التحصيل', 'reversed_minor' => 'إجمالي القيود العكسية', 'paid_minor' => 'صافي التحصيل'] as $field => $label)<div><dt>{{ __($label) }}</dt><dd dir="ltr">{{ App\Models\DoctorAppointment::formatMoney($total->{$field}, $total->currency) }}</dd></div>@endforeach
-            @elseif($report === 'balances')
-                @foreach(['charge_minor' => 'إجمالي الاستحقاق', 'paid_minor' => 'صافي التحصيل', 'due_minor' => 'الرصيد المطلوب', 'credit_minor' => 'رصيد لصالح المريض'] as $field => $label)<div><dt>{{ __($label) }}</dt><dd dir="ltr">{{ App\Models\DoctorAppointment::formatMoney($total->{$field}, $total->currency) }}</dd></div>@endforeach
-            @elseif($report === 'appointments')<div><dt>{{ __('قيمة الحجوزات') }}</dt><dd dir="ltr">{{ App\Models\DoctorAppointment::formatMoney($total->charge_minor, $total->currency) }}</dd></div>
-            @else<div><dt>{{ __('عدد الزيارات') }}</dt><dd>{{ $total->records_count }}</dd></div>@endif
-        </dl></article>@empty<p>{{ __('لا توجد سجلات مطابقة للفلاتر.') }}</p>@endforelse
-    </section>
+    <section class="thera-summary" aria-label="{{ __('الإجماليات حسب العملة') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table"><thead><tr><th scope="col">{{ __('العملة') }}</th><th scope="col">{{ __('عدد السجلات') }}</th><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
+    @forelse($totals as $total)
+        @php($totalFields = match($report) { 'collections'=>['collected_minor'=>'إجمالي التحصيل','reversed_minor'=>'إجمالي القيود العكسية','paid_minor'=>'صافي التحصيل'], 'balances'=>['charge_minor'=>'إجمالي الاستحقاق','paid_minor'=>'صافي التحصيل','due_minor'=>'الرصيد المطلوب','credit_minor'=>'رصيد لصالح المريض'], 'appointments'=>['charge_minor'=>'قيمة الحجوزات'], default=>['records_count'=>'عدد الزيارات'] })
+        @foreach($totalFields as $field=>$label)<tr><th scope="row">{{ $total->currency }}</th><td>{{ $total->records_count }}</td><td>{{ __($label) }}</td><td dir="ltr">{{ $field === 'records_count' ? $total->{$field} : App\Models\DoctorAppointment::formatMoney($total->{$field}, $total->currency) }}</td></tr>@endforeach
+    @empty<tr><td colspan="4" class="thera-empty-cell">{{ __('لا توجد سجلات مطابقة للفلاتر.') }}</td></tr>@endforelse
+    </tbody></table></div></section>
     <section class="fr-results"><header><h2>{{ __('تفاصيل السجلات') }}</h2><span>{{ $rows->firstItem() ?? 0 }}–{{ $rows->lastItem() ?? 0 }} / {{ $rows->total() }}</span></header><div class="fr-table-wrap"><table><thead><tr>@foreach($columns as $label)<th scope="col">{{ __($label) }}</th>@endforeach<th scope="col">{{ __('السجل الأصلي') }}</th></tr></thead><tbody>
         @forelse($rows as $row)<tr>@foreach($row['values'] as $field => $value)<td @if(str_ends_with($field, '_minor') || $field === 'currency') dir="ltr" @endif>{{ $value }}</td>@endforeach<td><a href="{{ $row['source_url'] }}">{{ __('عرض السجل') }}</a></td></tr>@empty<tr><td colspan="{{ count($columns) + 1 }}">{{ __('لا توجد سجلات مطابقة للفلاتر.') }}</td></tr>@endforelse
     </tbody></table></div>{{ $rows->links('facility.partials.pagination', ['ajax' => false]) }}</section>

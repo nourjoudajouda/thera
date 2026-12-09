@@ -52,14 +52,11 @@
         </div>
     </aside>
 
-    <section class="fpt-metrics" aria-label="{{ __('facility.patients.metrics_label') }}">
+    <section class="thera-summary fpt-metrics" aria-label="{{ __('facility.patients.metrics_label') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
         @foreach($metricDefinitions as [$key, $label, $icon, $tone])
-            <article class="fpt-metric is-{{ $tone }}">
-                <div><small>{{ $label }}</small><strong class="font-num">{{ $summary[$key] }}</strong></div>
-                <span class="material-symbols-outlined">{{ $icon }}</span>
-            </article>
+            <tr><th scope="row">{{ $label }}</th><td><div><strong class="font-num">{{ $summary[$key] }}</strong></div></td></tr>
         @endforeach
-    </section>
+    </tbody></table></div></section>
 
     <section class="fpt-panel" aria-labelledby="facility-patients-list-title">
         <header class="fpt-panel-head">

@@ -15,7 +15,7 @@
 </form>
 <section class="document-table-card" aria-label="الطلبات المحفوظة"><div class="document-table-desktop table-responsive"><table class="document-table"><thead><tr>@foreach($kind==='lab'?['المريض','الطلب','تاريخ الطلب','الزيارة','الأولوية','حالة الطلب','جهة التنفيذ','حالة النتيجة','حالة التقرير','مراجعة الطبيب','إجراءات']:['المريض','الطلب','المنطقة / العضو','التاريخ / الزيارة','الأولوية','حالة الطلب','جهة التنفيذ','النتيجة / التقرير','مراجعة الطبيب','إجراءات'] as $label)<th scope="col">{{ $label }}</th>@endforeach</tr></thead><tbody>
 @foreach($orders as $order)@include('doctor.orders.diagnostic-directory-record')@endforeach
-</tbody></table></div><div class="document-mobile-list">@foreach($orders as $order)@include('doctor.orders.diagnostic-directory-record',['mobile'=>true])@endforeach</div>
+</tbody></table></div>
 @if($orders->isEmpty())<div class="document-empty"><span class="material-symbols-outlined" aria-hidden="true">{{ $kind==='lab'?'science':'radiology' }}</span><h2>لا توجد طلبات {{ App\Models\DoctorDiagnosticOrder::KINDS[$kind] }} مطابقة</h2><p>يمكن إنشاء طلب من الزيارة الصحيحة أو تعديل عوامل التصفية.</p><a class="btn btn-primary" href="{{ route('doctor.clinical.visits') }}">طلب {{ App\Models\DoctorDiagnosticOrder::KINDS[$kind] }} جديد</a></div>@endif
 </section><div class="mt-4">{{ $orders->links() }}</div>
 <p class="small text-secondary mt-3">توثيق الطلب لا يعني توجيهه أو تنفيذه. التقارير الخارجية موضّحة المصدر ولا تعتبر نتائج معتمدة من THERA.</p>

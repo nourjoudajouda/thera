@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Doctor;
 use App\Models\DoctorAppointment;
 use App\Models\DoctorPrescription;
+use App\Models\FacilityReview;
 use App\Models\Patient;
 use App\Models\PatientDevice;
 use App\Models\PatientFavorite;
@@ -96,7 +97,15 @@ class PatientEngagementController extends Controller
     {
         $patient = $this->patient($request);
         $record = DoctorAppointment::whereHas('patient', fn ($q) => $q->where('patient_id', $patient->id))->where('status', 'completed')->whereHas('visit', fn ($q) => $q->whereNotNull('closed_at'))->findOrFail($appointment);
-        $data = $request->validate(['rating' => ['required', 'integer', 'between:1,5'], 'comment' => ['nullable', 'string', 'max:1000']]);
+        $data = $request->validate(['rating' => ['required', 'integer', 'between:1,5'], 'comment' => ['nullable', 'string', 'max:1000'], 'target' => ['sometimes', 'in:doctor,facility']]);
+        $target = $data['target'] ?? 'doctor';
+        unset($data['target']);
+        if ($target === 'facility') {
+            $review = FacilityReview::updateOrCreate(['doctor_appointment_id' => $record->id], [...$data, 'patient_id' => $patient->id, 'user_id' => $request->user()->id, 'facility_id' => $record->doctorFacility->facility_id, 'status' => 'pending', 'reviewed_by' => null, 'review_reason' => null]);
+            $patient->recordAccess('facility_review_submitted', $request->user()->id, detail: ['review_id' => $review->id]);
+
+            return response()->json(['data' => $review->only('id', 'rating', 'comment', 'status')]);
+        }
         $review = PatientReview::updateOrCreate(['doctor_appointment_id' => $record->id], [...$data, 'patient_id' => $patient->id, 'user_id' => $request->user()->id, 'doctor_id' => $record->doctor_id, 'status' => 'pending', 'reviewed_by' => null, 'review_reason' => null]);
         $patient->recordAccess('review_submitted', $request->user()->id, detail: ['review_id' => $review->id]);
 

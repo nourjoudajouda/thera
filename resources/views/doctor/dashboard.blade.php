@@ -19,58 +19,9 @@
 </div>
 </div>
 <!-- 5 OPERATIONAL KPI CARDS WITH RICHER VARIANT B TINTS -->
-<section aria-label="مؤشرات الأداء التشغيلية" class="dashboard-original-metrics">
-<!-- مواعيد اليوم -->
-<div class="flex items-center justify-between p-4 rounded-xl bg-[#E0F2FE] border border-[#7DD3FC] shadow-sm">
-<div class="flex flex-col">
-<span class="text-2xl font-bold text-[#0369A1] font-sans">{{ $counts['appointments'] }}</span>
-<span class="text-xs font-bold text-[#0369A1] mt-0.5" data-i18n="مواعيد اليوم">مواعيد اليوم</span>
-</div>
-<div class="w-9 h-9 rounded-lg bg-white/90 border border-[#7DD3FC] flex items-center justify-center text-[#0369A1] shadow-xs">
-<span class="material-symbols-outlined text-[20px]">calendar_today</span>
-</div>
-</div>
-<!-- في الانتظار -->
-<div class="flex items-center justify-between p-4 rounded-xl bg-[#FEF3C7] border border-[#FCD34D] shadow-sm">
-<div class="flex flex-col">
-<span class="text-2xl font-bold text-[#B45309] font-sans">{{ $counts['waiting'] }}</span>
-<span class="text-xs font-bold text-[#B45309] mt-0.5">في الانتظار</span>
-</div>
-<div class="w-9 h-9 rounded-lg bg-white/90 border border-[#FCD34D] flex items-center justify-center text-[#B45309] shadow-xs">
-<span class="material-symbols-outlined text-[20px]">hourglass_top</span>
-</div>
-</div>
-<!-- جاهزون للدخول -->
-<div class="flex items-center justify-between p-4 rounded-xl bg-[#D1FAE5] border border-[#6EE7B7] shadow-sm">
-<div class="flex flex-col">
-<span class="text-2xl font-bold text-[#047857] font-sans">{{ $counts['ready'] }}</span>
-<span class="text-xs font-bold text-[#047857] mt-0.5">جاهزون للدخول</span>
-</div>
-<div class="w-9 h-9 rounded-lg bg-white/90 border border-[#6EE7B7] flex items-center justify-center text-[#047857] shadow-xs">
-<span class="material-symbols-outlined text-[20px]">check_circle</span>
-</div>
-</div>
-<!-- نتائج للمراجعة -->
-<div class="flex items-center justify-between p-4 rounded-xl bg-[#EDE9FE] border border-[#C4B5FD] shadow-sm">
-<div class="flex flex-col">
-<span class="text-2xl font-bold text-[#6D28D9] font-sans">{{ $counts['reports'] }}</span>
-<span class="text-xs font-bold text-[#6D28D9] mt-0.5">نتائج للمراجعة</span>
-</div>
-<div class="w-9 h-9 rounded-lg bg-white/90 border border-[#C4B5FD] flex items-center justify-center text-[#6D28D9] shadow-xs">
-<span class="material-symbols-outlined text-[20px]">assignment</span>
-</div>
-</div>
-<!-- متابعات قادمة -->
-<div class="flex items-center justify-between p-4 rounded-xl bg-[#CFFAFE] border border-[#67E8F9] shadow-sm">
-<div class="flex flex-col">
-<span class="text-2xl font-bold text-[#0E7490] font-sans">{{ $counts['followups'] }}</span>
-<span class="text-xs font-bold text-[#0E7490] mt-0.5">متابعات قادمة</span>
-</div>
-<div class="w-9 h-9 rounded-lg bg-white/90 border border-[#67E8F9] flex items-center justify-center text-[#0E7490] shadow-xs">
-<span class="material-symbols-outlined text-[20px]">swap_horiz</span>
-</div>
-</div>
-</section>
+<section aria-label="مؤشرات الأداء التشغيلية" class="thera-summary"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">المؤشر</th><th scope="col">القيمة</th></tr></thead><tbody>
+@foreach(['مواعيد اليوم'=>'appointments','في الانتظار'=>'waiting','جاهزون للدخول'=>'ready','نتائج للمراجعة'=>'reports','متابعات قادمة'=>'followups'] as $label=>$key)<tr><th scope="row">{{ $label }}</th><td><strong class="font-num">{{ $counts[$key] }}</strong></td></tr>@endforeach
+</tbody></table></div></section>
 <!-- MAIN OPERATIONAL AREA: 2-COLUMN RATIO (~2/3 and 1/3) -->
 <div class="dashboard-original-panels">
 <!-- جاهزون الآن -->
@@ -84,14 +35,9 @@
 <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#D1FAE5] text-[#047857] border border-[#6EE7B7]/60">{{ $counts['ready'] }} مرضى</span>
 </div>
 <div class="space-y-2.5 flex-1 flex flex-col justify-center">
-@forelse($ready as $appointment)
-<div class="dashboard-ready-row p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3">
-<div class="flex items-center gap-3 min-w-0">
-<div class="w-8 h-8 rounded-full bg-[#0495F6]/10 text-[#0495F6] font-bold flex items-center justify-center text-xs shrink-0">{{ mb_substr($appointment->patient_name,0,1) }}</div>
-<div class="flex items-center gap-2 flex-wrap"><span class="text-sm font-bold text-[#0B1020]">{{ $appointment->patient_name }}</span><span class="text-xs text-[#64748B] font-num">{{ $appointment->starts_at->setTimezone(config('thera.schedule_timezone'))->format('H:i') }}</span><span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#D1FAE5] text-[#047857]">{{ $appointment->queueState()==='called'?'تم الاستدعاء':'جاهز للطبيب' }}</span></div></div>
-<a class="btn btn-sm {{ $appointment->queueState()==='called'?'btn-primary':'btn-light border' }}" href="{{ route('doctor.appointments.show',['appointment'=>$appointment->id]) }}">{{ $appointment->queueState()==='called'?'فتح الزيارة':'استدعاء' }}</a>
-</div>
-@empty<p class="text-sm text-[#64748B] text-center py-4 mb-0">لا يوجد مرضى جاهزون الآن.</p>@endforelse
+<div class="table-responsive" tabindex="0"><table class="thera-data-table"><thead><tr><th scope="col">المريض</th><th scope="col">الوقت</th><th scope="col">الحالة</th><th scope="col">الإجراء</th></tr></thead><tbody>
+@forelse($ready as $appointment)<tr><th scope="row">{{ $appointment->patient_name }}</th><td class="font-num">{{ $appointment->starts_at->setTimezone(config('thera.schedule_timezone'))->format('H:i') }}</td><td>{{ $appointment->queueState()==='called'?'تم الاستدعاء':'جاهز للطبيب' }}</td><td><a class="btn btn-sm {{ $appointment->queueState()==='called'?'btn-primary':'btn-light border' }}" href="{{ route('doctor.appointments.show',['appointment'=>$appointment->id]) }}">{{ $appointment->queueState()==='called'?'فتح الزيارة':'استدعاء' }}</a></td></tr>@empty<tr><td colspan="4" class="thera-empty-cell">لا يوجد مرضى جاهزون الآن.</td></tr>@endforelse
+</tbody></table></div>
 </div>
 </div>
 </div>

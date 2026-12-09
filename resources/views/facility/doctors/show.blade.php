@@ -79,12 +79,12 @@
         </div>
     </section>
 
-    <section class="facility-membership-metrics" aria-label="{{ __('facility_doctors.membership_summary') }}">
-        <article><span class="material-symbols-outlined">medical_services</span><div><strong>{{ $membership->services->count() }}</strong><b>{{ __('facility_doctors.linked_services') }}</b><small>{{ $activeServicesCount }} {{ __('facility_doctors.available_for_booking') }}</small></div></article>
-        <article><span class="material-symbols-outlined">schedule</span><div><strong>{{ $membership->schedule?->is_active ? $membership->schedule->daily_capacity : 0 }}</strong><b>{{ __('facility_doctors.daily_thera_capacity') }}</b><small>{{ $membership->schedule?->is_active ? __('facility_doctors.appointments_per_working_day') : __('facility_doctors.schedule_not_configured_yet') }}</small></div></article>
-        <article><span class="material-symbols-outlined">sell</span><div><strong>{{ $membership->services->where('price_minor', '>', 0)->count() }}</strong><b>{{ __('facility_doctors.priced_services') }}</b><small>{{ __('facility_doctors.prices_specific_to_this_membership') }}</small></div></article>
-        <article><span class="material-symbols-outlined">event_available</span><div><strong>{{ $isBookingReady ? __('facility_doctors.available') : __('facility_doctors.incomplete') }}</strong><b>{{ __('facility_doctors.booking_availability') }}</b><small>{{ __('facility_doctors.based_on_membership_services_and_schedule') }}</small></div></article>
-    </section>
+    <section class="thera-summary facility-membership-metrics" aria-label="{{ __('facility_doctors.membership_summary') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
+        <tr><th scope="row">{{ __('facility_doctors.linked_services') }}</th><td><div><strong>{{ $membership->services->count() }}</strong><small>{{ $activeServicesCount }} {{ __('facility_doctors.available_for_booking') }}</small></div></td></tr>
+        <tr><th scope="row">{{ __('facility_doctors.daily_thera_capacity') }}</th><td><div><strong>{{ $membership->schedule?->is_active ? $membership->schedule->daily_capacity : 0 }}</strong><small>{{ $membership->schedule?->is_active ? __('facility_doctors.appointments_per_working_day') : __('facility_doctors.schedule_not_configured_yet') }}</small></div></td></tr>
+        <tr><th scope="row">{{ __('facility_doctors.priced_services') }}</th><td><div><strong>{{ $membership->services->where('price_minor', '>', 0)->count() }}</strong><small>{{ __('facility_doctors.prices_specific_to_this_membership') }}</small></div></td></tr>
+        <tr><th scope="row">{{ __('facility_doctors.booking_availability') }}</th><td><div><strong>{{ $isBookingReady ? __('facility_doctors.available') : __('facility_doctors.incomplete') }}</strong><small>{{ __('facility_doctors.based_on_membership_services_and_schedule') }}</small></div></td></tr>
+    </tbody></table></div></section>
 
     <nav class="facility-membership-tabs" aria-label="{{ __('facility_doctors.doctor_membership_sections') }}">
         <a href="{{ route('facility.doctors.show', ['doctorFacility' => $membership, 'tab' => 'summary']) }}" class="{{ $tab === 'summary' ? 'is-active' : '' }}" data-facility-ajax-link><span class="material-symbols-outlined">badge</span>{{ __('facility_doctors.membership_summary') }}</a>

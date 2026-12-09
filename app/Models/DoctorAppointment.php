@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Database\Factories\DoctorAppointmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Validation\ValidationException;
 
@@ -31,7 +33,10 @@ class DoctorAppointment extends Model
     {
         static::saving(function (self $appointment): void {
             if ($appointment->is_test && $appointment->status === 'cancelled') {
-                $appointment->test_paid_minor = 0;
+                $centralBalance = $appointment->exists
+                    ? (int) $appointment->bankTransfers()->where('status', 'approved')->sum('amount_minor') - (int) $appointment->refunds()->where('patient_refunds.status', 'completed')->sum('patient_refunds.amount_minor')
+                    : 0;
+                $appointment->test_paid_minor = min(max(0, (int) $appointment->test_paid_minor), max(0, $centralBalance));
             }
             if ($appointment->doctor_patient_id && (! $appointment->exists || $appointment->isDirty(['doctor_patient_id', 'doctor_id']))) {
                 if (! DoctorPatient::whereKey($appointment->doctor_patient_id)->where('doctor_id', $appointment->doctor_id)->exists()) {
@@ -90,6 +95,31 @@ class DoctorAppointment extends Model
         return $this->hasMany(DoctorAppointmentEvent::class)->orderBy('id');
     }
 
+    public function latestChange(): HasOne
+    {
+        return $this->hasOne(DoctorAppointmentEvent::class)->ofMany(['id' => 'max'], fn (Builder $query) => $query->whereIn('action', ['rescheduled', 'cancelled']));
+    }
+
+    public function paymentAttempts(): HasMany
+    {
+        return $this->hasMany(PatientPaymentAttempt::class);
+    }
+
+    public function bankTransfers(): HasMany
+    {
+        return $this->hasMany(PatientBankTransfer::class);
+    }
+
+    public function refunds(): HasManyThrough
+    {
+        return $this->hasManyThrough(PatientRefund::class, PatientBankTransfer::class);
+    }
+
+    public function latestBankTransfer(): HasOne
+    {
+        return $this->hasOne(PatientBankTransfer::class)->latestOfMany();
+    }
+
     public function priceForDisplay(): string
     {
         return self::formatMoney($this->price_minor, $this->currency);
@@ -107,6 +137,14 @@ class DoctorAppointment extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(DoctorPayment::class);
+    }
+
+    public function platformPayments(): HasMany
+    {
+        return $this->hasMany(DoctorPayment::class)->where(fn (Builder $query) => $query
+            ->whereHas('bankTransfer', fn (Builder $transfer) => $transfer->where('status', 'approved'))
+            ->orWhereHas('original.bankTransfer', fn (Builder $transfer) => $transfer->where('status', 'approved'))
+            ->orWhereHas('refund.bankTransfer', fn (Builder $transfer) => $transfer->where('status', 'approved')));
     }
 
     public function queueEntry(): HasOne

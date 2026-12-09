@@ -6,13 +6,34 @@ use App\Models\Doctor;
 use App\Models\DoctorAchievement;
 use App\Models\DoctorCredential;
 use App\Models\DoctorFacility;
+use App\Models\DoctorService;
 use App\Models\Facility;
+use App\Models\Patient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProfessionalProfileControllerTest extends TestCase
 {
+    public function test_doctor_photo_is_saved_and_returned_by_patient_directory(): void
+    {
+        Storage::fake('public');
+        $service = DoctorService::factory()->create(['is_active' => true]);
+        $doctor = $service->doctorFacility->doctor;
+        $doctor->update(['verification_status' => 'verified']);
+        $service->doctorFacility->facility->update(['is_active' => true, 'bookings_enabled' => true]);
+        $this->actingAs($doctor, 'doctor')->put(route('doctor.account.professional-profile.update'), [
+            'name' => $doctor->name, 'professional_title' => 'طب الأسرة', 'years_experience' => 10,
+            'professional_bio' => 'متابعة طب الأسرة', 'photo' => UploadedFile::fake()->image('doctor.jpg'),
+        ])->assertRedirect();
+        $doctor->refresh();
+        $this->assertNotNull($doctor->photo_path);
+        Storage::disk('public')->assertExists($doctor->photo_path);
+        $this->actingAs(Patient::factory()->create()->user, 'sanctum')->getJson('/api/v1/doctors')->assertOk()->assertJsonPath('data.0.doctor.photo_url', $doctor->photoUrl());
+    }
+
     use RefreshDatabase;
 
     public function test_unauthenticated_doctor_is_redirected_to_login(): void
@@ -150,7 +171,7 @@ class ProfessionalProfileControllerTest extends TestCase
         $this->assertNull($doctor->fresh()->profile_completed_at);
     }
 
-    public function test_populated_credentials_and_achievements_keep_card_information_outside_their_detail_dialogs(): void
+    public function test_populated_credentials_and_achievements_keep_information_in_table_rows_and_separate_detail_dialogs(): void
     {
         $doctor = Doctor::factory()->create(['verification_status' => 'verified']);
         $credentials = collect([
@@ -175,19 +196,20 @@ class ProfessionalProfileControllerTest extends TestCase
         $xpath = new \DOMXPath($document);
         $this->assertSame(2, $xpath->query('//*[@data-profile-credential]')->length);
         foreach ($credentials as $credential) {
-            $card = $xpath->query('//*[@data-profile-credential="'.$credential->id.'"]')->item(0);
-            $this->assertStringContainsString($credential->title, $card->textContent);
-            $this->assertStringContainsString($credential->issuer, $card->textContent);
-            $this->assertSame('credential-list', $card->parentNode->getAttribute('id'));
+            $row = $xpath->query('//*[@data-profile-credential="'.$credential->id.'"]')->item(0);
+            $this->assertStringContainsString($credential->title, $row->textContent);
+            $this->assertStringContainsString($credential->issuer, $row->textContent);
+            $this->assertSame('tr', $row->nodeName);
+            $this->assertSame(1, $xpath->query('ancestor::table', $row)->length);
             $modal = $document->getElementById('credential-details-'.$credential->id);
-            $this->assertSame('credential-list', $modal->parentNode->getAttribute('id'));
+            $this->assertSame(0, $xpath->query('ancestor::table', $modal)->length);
             $this->assertStringContainsString('تحميل ملف الإثبات', $modal->textContent);
         }
         $this->assertSame(2, $xpath->query('//*[@data-profile-achievement]')->length);
         foreach ($achievements as $achievement) {
-            $card = $xpath->query('//*[@data-profile-achievement="'.$achievement->id.'"]')->item(0);
-            $this->assertStringContainsString($achievement->title, $card->textContent);
-            $this->assertStringContainsString($achievement->organization, $card->textContent);
+            $row = $xpath->query('//*[@data-profile-achievement="'.$achievement->id.'"]')->item(0);
+            $this->assertStringContainsString($achievement->title, $row->textContent);
+            $this->assertStringContainsString($achievement->organization, $row->textContent);
             $modal = $document->getElementById('achievement-details-'.$achievement->id);
             $this->assertStringContainsString('حالة الظهور العام', $modal->textContent);
             $this->assertStringContainsString($achievement->title, $modal->textContent);

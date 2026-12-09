@@ -287,7 +287,7 @@ class DoctorAppointmentControllerTest extends TestCase
         $response = $this->get(route('doctor.appointments.index'));
 
         $response->assertOk()->assertViewHas('mode', 'month')->assertSee('تقويم المواعيد الشهري')->assertSee('appointments-month-grid', false)->assertDontSee('<table', false);
-        $this->get(route('doctor.appointments.index', ['view' => 'list']))->assertOk()->assertViewHas('mode', 'list')->assertSee('قائمة مواعيد اليوم الزمنية')->assertDontSee('<table', false);
+        $this->get(route('doctor.appointments.index', ['view' => 'list']))->assertOk()->assertViewHas('mode', 'list')->assertSee('قائمة مواعيد اليوم الزمنية')->assertSee('<table', false);
     }
 
     public function test_month_calendar_aligns_weekdays_and_counts_only_own_bookings_without_patient_names(): void
@@ -379,7 +379,7 @@ class DoctorAppointmentControllerTest extends TestCase
 
         $response = $this->get(route('doctor.appointments.index', ['view' => 'week', 'date' => '2026-10-15', 'arrival' => 'arrived', 'weekday' => 4]));
 
-        $response->assertOk()->assertSee('weekly-appt-item', false)->assertSee($arrived->patient_name)->assertDontSee('موعد لم يصل')->assertDontSee('موعد لطبيب آخر');
+        $response->assertOk()->assertSee('<table', false)->assertSee($arrived->patient_name)->assertDontSee('موعد لم يصل')->assertDontSee('موعد لطبيب آخر');
         $this->assertCount(1, $response->viewData('calendarDays'));
         $this->assertSame(4, $response->viewData('calendarDays')[0]['date']->dayOfWeek);
         $this->getJson(route('doctor.appointments.index', ['arrival' => 'invalid', 'weekday' => 8]))->assertUnprocessable()->assertJsonValidationErrors(['arrival', 'weekday']);
@@ -393,7 +393,7 @@ class DoctorAppointmentControllerTest extends TestCase
 
         $response = $this->get(route('doctor.appointments.index', ['view' => 'day']));
 
-        $response->assertOk()->assertSee('timeline-row has-arrived', false)->assertSee('حضور مسجل')->assertSee('وصل — بانتظار التحصيل')->assertSee('تفاصيل الموعد')->assertDontSee('class="appointment-status payment-partial"', false);
+        $response->assertOk()->assertSee('08:55')->assertSee('حضور مسجل')->assertSee('وصل — بانتظار التحصيل')->assertSee('تفاصيل الموعد')->assertDontSee('class="appointment-status payment-partial"', false);
         $this->assertSame(0, $response->viewData('summary')['ready']);
         $this->assertSame(1, $response->viewData('summary')['waiting']);
     }

@@ -25,6 +25,7 @@ class UpdateProfessionalProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'name' => ['required', 'string', 'max:255'],
             'languages_text' => ['nullable', 'string', 'max:500'],
             'languages' => ['nullable', 'array', 'max:10'],

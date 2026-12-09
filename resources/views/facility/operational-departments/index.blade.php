@@ -11,6 +11,7 @@
 @include('facility.partials.topbar')
 <main class="facility-main fod-page">
     <nav class="fod-crumb" aria-label="{{ __('مسار الصفحة') }}"><span>{{ __('إدارة المركز') }}</span><span class="material-symbols-outlined">chevron_left</span><strong>{{ __('الأقسام التشغيلية') }}</strong></nav>
+    <p><a href="{{ route('department.login') }}">{{ __('بوابة مدير المختبر والأشعة') }}</a></p>
     <section class="fod-heading"><div><h1>{{ __('الأقسام التشغيلية') }}</h1><p>{{ __('أنشئ حسابًا واحدًا لكل قسم، واضبط بيانات التواصل ومدير الحساب واستقبال الطلبات الداخلية.') }}</p></div><span class="fod-summary">{{ __(':count من 3 أقسام منشأة', ['count' => $departments->count()]) }}</span></section>
     @if(session('status'))<div class="facility-alert facility-alert-success"><span class="material-symbols-outlined">check_circle</span>{{ session('status') }}</div>@endif
     @if($errors->any())<div class="facility-alert facility-alert-error"><span class="material-symbols-outlined">error</span><div><strong>{{ __('تعذّر إكمال العملية') }}</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div></div>@endif

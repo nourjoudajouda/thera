@@ -15,8 +15,10 @@ use App\Models\Specialty;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class ProfessionalProfileController extends Controller
 {
@@ -112,23 +114,41 @@ class ProfessionalProfileController extends Controller
 
         abort_unless($doctor instanceof Doctor, 403);
 
-        DB::transaction(function () use ($doctor, $request): void {
-            $doctor = Doctor::query()->lockForUpdate()->findOrFail($doctor->id);
-            if ($doctor->verificationRequests()->where('status', 'submitted')->exists()) {
-                throw ValidationException::withMessages(['verification' => 'لا يمكن تعديل البيانات المهنية أثناء مراجعة طلب التحقق.']);
+        $newPhotoPath = null;
+        $oldPhotoPath = null;
+        try {
+            DB::transaction(function () use ($doctor, $request, &$newPhotoPath, &$oldPhotoPath): void {
+                $doctor = Doctor::query()->lockForUpdate()->findOrFail($doctor->id);
+                if ($doctor->verificationRequests()->where('status', 'submitted')->exists()) {
+                    throw ValidationException::withMessages(['verification' => 'لا يمكن تعديل البيانات المهنية أثناء مراجعة طلب التحقق.']);
+                }
+                if ($request->hasFile('photo')) {
+                    $newPhotoPath = $request->file('photo')->store('doctor-profile-photos', 'public');
+                    abort_unless(is_string($newPhotoPath), 500, 'تعذر حفظ صورة الطبيب.');
+                    $oldPhotoPath = $doctor->photo_path;
+                    $doctor->forceFill(['photo_path' => $newPhotoPath]);
+                }
+                $doctor->update([
+                    ...$request->safe()->only([
+                        'name',
+                        'languages',
+                        'bio',
+                        'professional_title',
+                        'years_experience',
+                        'professional_bio',
+                    ]),
+                    'profile_completed_at' => $doctor->profile_completed_at ?? now(),
+                ]);
+            });
+        } catch (Throwable $exception) {
+            if (is_string($newPhotoPath)) {
+                Storage::disk('public')->delete($newPhotoPath);
             }
-            $doctor->update([
-                ...$request->safe()->only([
-                    'name',
-                    'languages',
-                    'bio',
-                    'professional_title',
-                    'years_experience',
-                    'professional_bio',
-                ]),
-                'profile_completed_at' => $doctor->profile_completed_at ?? now(),
-            ]);
-        });
+            throw $exception;
+        }
+        if ($newPhotoPath && $oldPhotoPath && $newPhotoPath !== $oldPhotoPath) {
+            Storage::disk('public')->delete($oldPhotoPath);
+        }
 
         if ($request->boolean('next')) {
             return redirect()

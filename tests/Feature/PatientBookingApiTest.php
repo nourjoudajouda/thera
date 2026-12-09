@@ -66,6 +66,20 @@ class PatientBookingApiTest extends TestCase
         $this->assertDatabaseHas('patient_payment_attempts', ['status' => 'reversed']);
     }
 
+    public function test_rescheduled_badge_is_exposed_only_after_an_actual_reschedule(): void
+    {
+        [$patient, $service, $url] = $this->setupBooking('none');
+        $booking = $this->postJson($url, $this->payload($service))->assertOk()->assertJsonPath('data.change', null)->json('data');
+        $this->patchJson($url.'/'.$booking['id'], [
+            'action' => 'reschedule', 'revision' => $booking['revision'], 'reason' => 'اختار المريض وقتًا آخر',
+            'date' => '2026-11-01', 'time' => '10:00',
+        ])->assertOk()->assertJsonPath('data.change.kind', 'rescheduled')->assertJsonPath('data.change.by', 'patient_app')->assertJsonPath('data.change.reason', 'اختار المريض وقتًا آخر');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.change.kind', 'rescheduled');
+
+        $other = Patient::factory()->bookable()->create();
+        $this->actingAs($other->user, 'sanctum')->getJson($url.'/'.$booking['id'])->assertNotFound();
+    }
+
     public function test_none_full_expiration_and_patient_isolation(): void
     {
         [$patient, $service, $url] = $this->setupBooking('none');
@@ -81,14 +95,15 @@ class PatientBookingApiTest extends TestCase
         [$patient, $service, $url] = $this->setupBooking('full');
         $booking = $this->postJson($url, $this->payload($service))->assertOk()->assertJsonPath('data.required_minor', 30000)->json('data');
         $payUrl = $url.'/'.$booking['id'].'/payments';
-        $this->postJson($payUrl, ['request_key' => (string) Str::uuid(), 'outcome' => 'pending'])->assertOk()->assertJsonPath('data.attempt.status', 'pending');
+        $this->postJson($payUrl, ['request_key' => (string) Str::uuid(), 'outcome' => 'pending'])->assertOk()->assertJsonPath('data.attempt.status', 'pending')->assertJsonPath('data.appointment.payment_pending', true);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.payment_pending', true);
         $this->postJson($payUrl, ['request_key' => (string) Str::uuid(), 'outcome' => 'succeeded'])->assertStatus(409);
-        $this->postJson($payUrl.'/resolve')->assertOk()->assertJsonPath('data.paid_minor', 30000);
+        $this->postJson($payUrl.'/resolve')->assertOk()->assertJsonPath('data.paid_minor', 30000)->assertJsonPath('data.payment_pending', false);
         $this->postJson($payUrl.'/resolve')->assertOk()->assertJsonPath('data.paid_minor', 30000);
         $payload = $this->payload($service);
         $payload['time'] = '10:00';
         $hold = $this->postJson($url, $payload)->assertOk()->json('data');
-        $this->travel(11)->minutes();
+        $this->travel(61)->minutes();
         $this->getJson($url.'/'.$hold['id'])->assertOk()->assertJsonPath('data.status', 'expired');
         $payload['request_key'] = (string) Str::uuid();
         $this->postJson($url, $payload)->assertOk();
@@ -109,6 +124,19 @@ class PatientBookingApiTest extends TestCase
         $this->assertDatabaseCount('doctor_appointments', 0);
         $service->update(['is_active' => false]);
         $this->getJson('/api/v1/doctors')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_global_search_can_match_and_filter_booking_services_by_facility(): void
+    {
+        [, $service] = $this->setupBooking();
+        $facility = $service->doctorFacility->facility;
+        $facility->update(['name' => 'مركز الندى']);
+        $query = '/api/v1/doctors?q='.urlencode('مركز الندى');
+
+        $this->getJson($query)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($query.'&include_facilities=1')->assertOk()->assertJsonPath('data.0.facility.id', $facility->id);
+        $this->getJson('/api/v1/doctors?facility_id='.$facility->id)->assertOk()->assertJsonPath('data.0.id', $service->id);
+        $this->getJson('/api/v1/doctors?facility_id='.($facility->id + 1))->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_check_in_is_private_idempotent_and_queue_exposes_only_a_count(): void

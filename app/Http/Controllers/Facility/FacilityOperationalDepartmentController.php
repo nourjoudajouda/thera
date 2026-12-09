@@ -79,6 +79,10 @@ class FacilityOperationalDepartmentController extends Controller
             $invitation->update(['status' => 'accepted', 'accepted_at' => now()]);
         });
 
+        if (in_array($invitation->department->type, ['laboratory', 'radiology'], true)) {
+            return redirect()->route('department.login')->with('status', __('تم تفعيل حساب مدير القسم. سجّل الدخول لإدارة الفحوصات والطلبات.'));
+        }
+
         return redirect()->route('facility.login')->with('status', __('تم تفعيل حساب مدير القسم. ستتوفر بوابة القسم المستقلة في المرحلة التالية.'));
     }
 

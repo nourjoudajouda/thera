@@ -21,7 +21,7 @@
         <div class="fd-security"><span class="material-symbols-outlined">verified_user</span><div><small>{{ __('وصول مقيد') }}</small><strong>{{ __('قراءة وطباعة فقط') }}</strong></div></div>
     </section>
 
-    <section class="fq-metrics fd-metrics" aria-label="{{ __('ملخص المستندات') }}">
+    <section class="thera-summary fq-metrics fd-metrics" aria-label="{{ __('ملخص المستندات') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
         @foreach([
             ['all', __('كل المستندات'), 'folder_open', 'slate', $documents->total()],
             ['visit_summary', __('ملخصات الزيارات'), 'clinical_notes', 'blue', $counts['visit_summary']],
@@ -29,9 +29,9 @@
             ['lab_order', __('طلبات المختبر'), 'biotech', 'purple', $counts['lab_order']],
             ['radiology_order', __('طلبات الأشعة'), 'radiology', 'amber', $counts['radiology_order']],
         ] as [$key, $label, $icon, $tone, $count])
-            <article class="fq-metric fq-{{ $tone }}"><div><small>{{ __($label) }}</small><strong class="font-num">{{ $count }}</strong></div><span class="material-symbols-outlined">{{ $icon }}</span></article>
+            <tr><th scope="row">{{ __($label) }}</th><td><div><strong class="font-num">{{ $count }}</strong></div></td></tr>
         @endforeach
-    </section>
+    </tbody></table></div></section>
 
     <div class="fd-layout">
         <section class="fq-panel fd-catalog" aria-labelledby="facility-documents-list-title">

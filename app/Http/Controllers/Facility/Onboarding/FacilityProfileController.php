@@ -33,17 +33,26 @@ class FacilityProfileController extends Controller
         ]);
         $newLogoPath = $request->file('logo')?->store('facility-logos/'.$facility->id, 'public');
         $oldLogoPath = $facility->logo_path;
+        $oldPhotoPath = $facility->photo_path;
+        $newPhotoPath = null;
 
         if (is_string($newLogoPath)) {
             $profileData['logo_path'] = $newLogoPath;
         }
 
-        $before = $facility->only(array_keys($profileData));
-
         try {
+            $newPhotoPath = $request->file('photo')?->store('facility-photos/'.$facility->id, 'public');
+            if (is_string($newPhotoPath)) {
+                $profileData['photo_path'] = $newPhotoPath;
+            }
+            $before = $facility->only(array_keys($profileData));
+
             if ($request->input('intent') === 'draft') {
                 $facility->update($profileData);
                 $this->recordProfileChange($request, $auditRecorder, $before);
+                if ($newPhotoPath && $oldPhotoPath) {
+                    Storage::disk('public')->delete($oldPhotoPath);
+                }
 
                 if ($newLogoPath && $oldLogoPath) {
                     Storage::disk('public')->delete($oldLogoPath);
@@ -67,6 +76,9 @@ class FacilityProfileController extends Controller
                     : $facility->verification_status,
             ]);
             $this->recordProfileChange($request, $auditRecorder, $before);
+            if ($newPhotoPath && $oldPhotoPath) {
+                Storage::disk('public')->delete($oldPhotoPath);
+            }
 
             if ($newLogoPath && $oldLogoPath) {
                 Storage::disk('public')->delete($oldLogoPath);
@@ -85,7 +97,10 @@ class FacilityProfileController extends Controller
             return redirect()->to($servicesUrl)
                 ->with('status', __('تم حفظ البيانات الأساسية. الخطوة التالية: التخصصات والخدمات.'));
         } catch (Throwable $exception) {
-            if ($newLogoPath) {
+            if ($newPhotoPath && $facility->getRawOriginal('photo_path') !== $newPhotoPath) {
+                Storage::disk('public')->delete($newPhotoPath);
+            }
+            if ($newLogoPath && $facility->getRawOriginal('logo_path') !== $newLogoPath) {
                 Storage::disk('public')->delete($newLogoPath);
             }
 

@@ -126,6 +126,9 @@ class AppointmentCollectionService
             }
 
             if ($original) {
+                if ($original->requestedRefunds()->whereIn('patient_refunds.status', ['pending', 'approved', 'completed'])->exists()) {
+                    throw ValidationException::withMessages(['reason' => 'توجد مراجعة استرداد مرتبطة بهذه الدفعة؛ تابعها من إدارة ثيرا.']);
+                }
                 if ($original->doctor_appointment_id !== $appointment->id
                     || $original->kind !== 'payment'
                     || $original->reversal()->exists()) {

@@ -169,9 +169,7 @@
     @if ($verificationHistory->count() > 1)
         <section class="facility-status-detail-card facility-request-history">
             <header><span class="material-symbols-outlined" aria-hidden="true">history</span><div><h2>{{ __('سجل طلبات الاعتماد') }}</h2></div></header>
-            @foreach ($verificationHistory as $historyItem)
-                <div><span dir="ltr">{{ $historyItem->reference }}</span><strong>{{ match ($historyItem->status) { 'approved' => __('معتمد'), 'rejected' => __('مرفوض'), 'changes_required' => __('مطلوب استكمال'), default => __('قيد المراجعة') } }}</strong><small>{{ $historyItem->submitted_at?->translatedFormat('d F Y') }}</small></div>
-            @endforeach
+<div class="table-responsive" tabindex="0"><table class="thera-data-table"><thead><tr><th scope="col">{{ __('المرجع') }}</th><th scope="col">{{ __('الحالة') }}</th><th scope="col">{{ __('التاريخ') }}</th></tr></thead><tbody>@foreach($verificationHistory as $historyItem)<tr><th scope="row" dir="ltr">{{ $historyItem->reference }}</th><td>{{ match ($historyItem->status) { 'approved'=>__('معتمد'),'rejected'=>__('مرفوض'),'changes_required'=>__('مطلوب استكمال'),default=>__('قيد المراجعة') } }}</td><td>{{ $historyItem->submitted_at?->translatedFormat('d F Y') }}</td></tr>@endforeach</tbody></table></div>
         </section>
     @endif
 </main>

@@ -62,6 +62,45 @@ class PatientApiAuthenticationTest extends TestCase
         $this->assertDatabaseCount('patients', 1);
     }
 
+    public function test_local_phone_code_is_fixed_across_requests_and_verifies_the_patient(): void
+    {
+        config(['patient.development_verification' => true, 'patient.development_verification_code' => '654321']);
+        $this->app->instance('env', 'local');
+        $token = $this->registerPatient();
+
+        $this->withToken($token)->postJson('/api/v1/auth/phone/code')->assertOk()->assertJsonPath('data.development_code', '654321');
+        $this->withToken($token)->postJson('/api/v1/auth/phone/code')->assertOk()->assertJsonPath('data.development_code', '654321');
+        $this->withToken($token)->postJson('/api/v1/auth/phone/verify', ['code' => '654321'])->assertOk()->assertJsonPath('data.patient.booking_enabled', true);
+
+        $this->assertDatabaseHas('patients', ['user_id' => User::where('email', 'patient@example.test')->sole()->id, 'booking_enabled' => true]);
+        $this->assertNotNull(Patient::sole()->phone_verified_at);
+    }
+
+    public function test_production_cannot_use_a_fixed_code_cached_in_local_development(): void
+    {
+        config(['patient.development_verification' => true, 'patient.development_verification_code' => '654321']);
+        $token = $this->registerPatient();
+        $this->withToken($token)->postJson('/api/v1/auth/phone/code')->assertOk();
+        $this->app->instance('env', 'production');
+
+        $this->withToken($token)->postJson('/api/v1/auth/phone/verify', ['code' => '654321'])->assertUnprocessable()->assertJsonValidationErrors('code');
+        $this->withToken($token)->postJson('/api/v1/auth/phone/code')->assertStatus(503)->assertJsonMissingPath('data.development_code');
+
+        $this->assertDatabaseHas('patients', ['phone_verified_at' => null, 'booking_enabled' => false]);
+    }
+
+    public function test_staging_ignores_the_fixed_local_phone_code(): void
+    {
+        config(['patient.development_verification' => true, 'patient.development_verification_code' => '000000']);
+        $this->app->instance('env', 'staging');
+        $token = $this->registerPatient();
+
+        $response = $this->withToken($token)->postJson('/api/v1/auth/phone/code')->assertOk();
+
+        $this->assertMatchesRegularExpression('/^[1-9][0-9]{5}$/', $response->json('data.development_code'));
+        $this->withToken($token)->postJson('/api/v1/auth/phone/verify', ['code' => $response->json('data.development_code')])->assertOk();
+    }
+
     public function test_password_reset_revokes_tokens_and_code_is_single_use(): void
     {
         config(['patient.development_verification' => true]);

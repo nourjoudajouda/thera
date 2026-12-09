@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'name',
@@ -28,6 +29,11 @@ use Illuminate\Notifications\Notifiable;
 #[Hidden(['password', 'remember_token', 'stamp_path'])]
 class Doctor extends Authenticatable
 {
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null;
+    }
+
     public function patientReviews(): HasMany
     {
         return $this->hasMany(PatientReview::class);

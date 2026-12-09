@@ -15,7 +15,7 @@
 <div class="document-table-desktop table-responsive"><table class="document-table"><thead><tr>@foreach(['المريض','الوصفة','تاريخ الوصفة','الزيارة','حالة الوصفة','جهة الصرف','حالة الصرف','إجراءات'] as $label)<th scope="col">{{ $label }}</th>@endforeach</tr></thead><tbody>
 @foreach($prescriptions as $prescription)@include('doctor.clinical.prescription-directory-record')@endforeach
 </tbody></table></div>
-<div class="document-mobile-list">@foreach($prescriptions as $prescription)@include('doctor.clinical.prescription-directory-record',['mobile'=>true])@endforeach</div>
+
 @if($prescriptions->isEmpty())<div class="document-empty"><span class="material-symbols-outlined" aria-hidden="true">prescriptions</span><h2>لا توجد وصفات مطابقة</h2><p>اختر زيارة المريض لإنشاء وصفة، أو أعد ضبط الفلاتر.</p></div>@endif
 </section><div class="mt-4">{{ $prescriptions->links() }}</div>
 </main><script type="application/json" id="practice-page-state">{}</script>@include('doctor.appointments.partials.scripts')</body></html>

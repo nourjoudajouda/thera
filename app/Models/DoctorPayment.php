@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 
@@ -51,6 +52,21 @@ class DoctorPayment extends Model
     public function original(): BelongsTo
     {
         return $this->belongsTo(self::class, 'reversal_of_id');
+    }
+
+    public function bankTransfer(): HasOne
+    {
+        return $this->hasOne(PatientBankTransfer::class);
+    }
+
+    public function refund(): HasOne
+    {
+        return $this->hasOne(PatientRefund::class);
+    }
+
+    public function requestedRefunds(): HasManyThrough
+    {
+        return $this->hasManyThrough(PatientRefund::class, PatientBankTransfer::class, 'doctor_payment_id', 'patient_bank_transfer_id');
     }
 
     public function receiptReference(): string

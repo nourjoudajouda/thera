@@ -176,11 +176,15 @@ class FacilityProfileControllerTest extends TestCase
             ->put(route('facility.onboarding.profile.update'), [
                 'intent' => 'draft',
                 'logo' => UploadedFile::fake()->image('center-logo.png', 500, 500),
+                'photo' => UploadedFile::fake()->image('center-building.png', 1000, 600),
             ])->assertRedirect(route('facility.onboarding.profile.edit'));
 
         $logoPath = $facilityUser->facility->fresh()->logo_path;
         $this->assertNotNull($logoPath);
         Storage::disk('public')->assertExists($logoPath);
+        $photoPath = $facilityUser->facility->fresh()->photo_path;
+        $this->assertNotNull($photoPath);
+        Storage::disk('public')->assertExists($photoPath);
         Storage::disk('public')->assertMissing('facility-logos/old-logo.png');
     }
 

@@ -12,6 +12,7 @@ use App\Models\Patient;
 use App\Models\PatientFavorite;
 use App\Models\PatientPaymentAttempt;
 use App\Models\Specialty;
+use App\Services\Finance\PatientBankTransferService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +22,15 @@ use Illuminate\Validation\ValidationException;
 
 class PatientBookingController extends Controller
 {
+    private function publicDoctor(Doctor $doctor): array
+    {
+        return [
+            ...$doctor->only('id', 'name', 'professional_title', 'professional_bio', 'years_experience', 'patient_rating', 'published_reviews_count'),
+            'photo_url' => $doctor->photoUrl(),
+            'is_demo' => app()->environment(['local', 'testing']) && $doctor->email === 'doctor@thera.test',
+        ];
+    }
+
     private function patient(Request $request): Patient
     {
         return Patient::accessibleTo($request->user())->where('public_id', $request->route('patient'))->firstOrFail();
@@ -38,10 +48,10 @@ class PatientBookingController extends Controller
 
     public function doctors(Request $request): JsonResponse
     {
-        $data = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'city' => ['nullable', 'string', 'max:100'], 'specialty_id' => ['nullable', 'integer'], 'favorite_only' => ['nullable', 'boolean']]);
-        $services = DoctorService::bookingEnabled()->when($data['specialty_id'] ?? null, fn ($q, $id) => $q->whereHas('doctorFacility.doctor.specialtyAssignments', fn ($q) => $q->where('specialty_id', $id)->where('verification_status', 'verified')))->when($data['favorite_only'] ?? false, fn ($q) => $q->whereHas('doctorFacility', fn ($q) => $q->whereIn('doctor_id', PatientFavorite::where('user_id', $request->user()->id)->select('doctor_id'))))->with(['doctorFacility.doctor' => fn ($q) => $q->withAvg(['patientReviews as patient_rating' => fn ($r) => $r->where('status', 'approved')], 'rating')->withCount(['patientReviews as published_reviews_count' => fn ($r) => $r->where('status', 'approved')]), 'doctorFacility.facility'])->when($data['q'] ?? null, fn (Builder $q, string $search) => $q->where(fn (Builder $q) => $q->where('name', 'like', '%'.$search.'%')->orWhereHas('doctorFacility.doctor', fn (Builder $q) => $q->where('name', 'like', '%'.$search.'%'))))->when($data['city'] ?? null, fn (Builder $q, string $city) => $q->whereHas('doctorFacility.facility', fn (Builder $q) => $q->where('city', $city)))->orderBy('id')->paginate(20);
+        $data = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'city' => ['nullable', 'string', 'max:100'], 'specialty_id' => ['nullable', 'integer'], 'facility_id' => ['nullable', 'integer', 'min:1'], 'include_facilities' => ['nullable', 'boolean'], 'favorite_only' => ['nullable', 'boolean']]);
+        $services = DoctorService::bookingEnabled()->when($data['specialty_id'] ?? null, fn ($q, $id) => $q->whereHas('doctorFacility.doctor.specialtyAssignments', fn ($q) => $q->where('specialty_id', $id)->where('verification_status', 'verified')))->when($data['favorite_only'] ?? false, fn ($q) => $q->whereHas('doctorFacility', fn ($q) => $q->whereIn('doctor_id', PatientFavorite::where('user_id', $request->user()->id)->select('doctor_id'))))->with(['doctorFacility.doctor' => fn ($q) => $q->withAvg(['patientReviews as patient_rating' => fn ($r) => $r->where('status', 'approved')], 'rating')->withCount(['patientReviews as published_reviews_count' => fn ($r) => $r->where('status', 'approved')]), 'doctorFacility.facility' => fn ($q) => $q->withAvg('publishedReviews as patient_rating', 'rating')->withCount('publishedReviews')])->when($data['q'] ?? null, fn (Builder $q, string $search) => $q->where(fn (Builder $q) => $q->where('name', 'like', '%'.$search.'%')->orWhereHas('doctorFacility.doctor', fn (Builder $q) => $q->where('name', 'like', '%'.$search.'%'))->when($data['include_facilities'] ?? false, fn (Builder $q) => $q->orWhereHas('doctorFacility.facility', fn (Builder $q) => $q->where('name', 'like', '%'.$search.'%')))))->when($data['city'] ?? null, fn (Builder $q, string $city) => $q->whereHas('doctorFacility.facility', fn (Builder $q) => $q->where('city', $city)))->when($data['facility_id'] ?? null, fn (Builder $q, int $id) => $q->whereHas('doctorFacility', fn (Builder $q) => $q->where('facility_id', $id)))->orderBy('id')->paginate(20);
 
-        return response()->json(['data' => $services->getCollection()->map(fn ($service) => ['id' => $service->id, 'name' => $service->name, 'description' => $service->description, 'price_minor' => $service->price_minor, 'currency' => $service->currency, 'duration_minutes' => $service->duration_minutes, 'instructions' => $service->instructions, 'doctor' => $service->doctorFacility->doctor->only('id', 'name', 'professional_title', 'professional_bio', 'years_experience', 'patient_rating', 'published_reviews_count'), 'facility' => $service->doctorFacility->facility->only('id', 'name', 'city', 'type'), 'payment_policy' => $service->doctorFacility->doctor->accountPreferences()['payment_policy']]), 'meta' => ['current_page' => $services->currentPage(), 'last_page' => $services->lastPage()]])->header('Cache-Control', 'private, no-store');
+        return response()->json(['data' => $services->getCollection()->map(fn ($service) => ['id' => $service->id, 'name' => $service->name, 'description' => $service->description, 'price_minor' => $service->price_minor, 'currency' => $service->currency, 'duration_minutes' => $service->duration_minutes, 'instructions' => $service->instructions, 'doctor' => $this->publicDoctor($service->doctorFacility->doctor), 'facility' => [...$service->doctorFacility->facility->only('id', 'name', 'city', 'type', 'address', 'phone'), 'logo_url' => $service->doctorFacility->facility->logoUrl(), 'photo_url' => $service->doctorFacility->facility->photoUrl(), ...$service->doctorFacility->facility->only('patient_rating', 'published_reviews_count')], 'payment_policy' => $service->doctorFacility->doctor->accountPreferences()['payment_policy']]), 'meta' => ['current_page' => $services->currentPage(), 'last_page' => $services->lastPage()]])->header('Cache-Control', 'private, no-store');
     }
 
     public function filters(): JsonResponse
@@ -68,11 +78,32 @@ class PatientBookingController extends Controller
 
     private function serialize(DoctorAppointment $appointment): array
     {
-        $appointment->loadMissing(['doctor', 'doctorFacility.facility', 'visit', 'queueEntry'])->loadSum('payments as paid_minor', 'amount_minor');
+        if (! array_key_exists('payment_pending', $appointment->getAttributes())) {
+            $appointment->loadExists(['paymentAttempts as payment_pending' => fn ($query) => $query->where('status', 'pending')]);
+        }
+        $appointment->loadMissing(['doctor', 'doctorFacility.facility', 'visit', 'queueEntry', 'latestChange', 'latestBankTransfer', 'patient.theraPatient'])->loadSum('payments as paid_minor', 'amount_minor');
         $expired = $appointment->status === 'pending_payment' && $appointment->hold_expires_at?->isPast();
         $policy = $appointment->payment_policy_snapshot;
+        $transfer = $appointment->latestBankTransfer;
+        $transferPending = $transfer?->status === 'pending' && $transfer->review_expires_at->isFuture() && ! $expired && in_array($appointment->status, ['pending_payment', 'confirmed', 'completed'], true);
+        $appointment->payment_pending = (bool) $appointment->payment_pending || $transferPending;
+        $bankTransfer = $transfer ? [
+            ...$transfer->only('id', 'amount_minor', 'currency', 'reference', 'review_reason', 'reviewed_at', 'review_expires_at'),
+            'status' => $transfer->status === 'pending' && $transfer->review_expires_at->isPast() ? 'expired' : $transfer->status,
+            'mime_type' => $transfer->proof['mime_type'],
+            'proof_path' => 'patients/'.$appointment->patient->theraPatient->public_id.'/appointments/'.$appointment->id.'/bank-transfers/'.$transfer->id.'/proof',
+        ] : null;
+        $appointment->loadSum(['refunds as refunded_minor' => fn ($query) => $query->where('patient_refunds.status', 'completed')], 'amount_minor');
+        $event = $appointment->latestChange;
+        $change = $event ? [
+            'kind' => $event->action,
+            'by' => $event->actor_facility_user_id ? 'facility' : ($event->actor_doctor_id ? 'doctor' : (($event->after['actor'] ?? null) === 'patient_app' ? 'patient_app' : null)),
+            'from_starts_at' => $event->before['starts_at'] ?? null,
+            'starts_at' => $event->after['starts_at'] ?? null,
+            'reason' => $event->reason,
+        ] : null;
 
-        return [...$appointment->only('id', 'doctor_service_id', 'revision', 'source', 'is_test', 'patient_name', 'service_name', 'price_minor', 'currency', 'starts_at', 'ends_at', 'hold_expires_at'), 'status' => $expired ? 'expired' : $appointment->status, 'doctor' => $appointment->doctor->only('id', 'name'), 'facility' => $appointment->doctorFacility->facility->only('id', 'name', 'city'), 'payment_policy' => $policy, 'required_minor' => $policy ? $this->requiredMinor($policy, $appointment->price_minor) : 0, 'paid_minor' => $appointment->paidMinor(), 'remaining_minor' => $appointment->remainingMinor(), 'payment_status' => $appointment->paymentStatus(), 'queue_state' => $appointment->queueState(), 'ahead' => $this->ahead($appointment), 'can_edit' => $appointment->status === 'confirmed' && $appointment->starts_at->isFuture() && ! $appointment->arrived_at && ! $appointment->visit];
+        return [...$appointment->only('id', 'doctor_service_id', 'revision', 'source', 'is_test', 'patient_name', 'service_name', 'price_minor', 'currency', 'starts_at', 'ends_at', 'hold_expires_at'), 'status' => $expired ? 'expired' : $appointment->status, 'change' => $change, 'bank_transfer' => $bankTransfer, 'bank_account' => PatientBankTransferService::bankDetails(), 'payment_pending' => (bool) $appointment->payment_pending, 'doctor' => $appointment->doctor->only('id', 'name'), 'facility' => $appointment->doctorFacility->facility->only('id', 'name', 'city'), 'payment_policy' => $policy, 'required_minor' => $policy ? $this->requiredMinor($policy, $appointment->price_minor) : 0, 'paid_minor' => $appointment->paidMinor(), 'refunded_minor' => (int) $appointment->refunded_minor, 'remaining_minor' => in_array($appointment->status, ['cancelled', 'expired'], true) || $expired ? 0 : $appointment->remainingMinor(), 'amount_due_minor' => PatientBankTransferService::amountDue($appointment), 'payment_status' => $appointment->paymentStatus(), 'queue_state' => $appointment->queueState(), 'ahead' => $this->ahead($appointment), 'can_edit' => $appointment->status === 'confirmed' && $appointment->starts_at->isFuture() && ! $appointment->arrived_at && ! $appointment->visit];
     }
 
     private function ahead(DoctorAppointment $appointment): ?int
@@ -111,7 +142,7 @@ class PatientBookingController extends Controller
     public function index(Request $request): JsonResponse
     {
         $patient = $this->patient($request);
-        $records = DoctorAppointment::whereHas('patient', fn (Builder $q) => $q->where('patient_id', $patient->id))->with(['doctor', 'doctorFacility.facility', 'visit', 'queueEntry'])->orderByDesc('starts_at')->orderByDesc('id')->paginate(20);
+        $records = DoctorAppointment::whereHas('patient', fn (Builder $q) => $q->where('patient_id', $patient->id))->with(['doctor', 'doctorFacility.facility', 'visit', 'queueEntry', 'latestChange', 'latestBankTransfer', 'patient.theraPatient'])->withExists(['paymentAttempts as payment_pending' => fn ($query) => $query->where('status', 'pending')])->orderByDesc('starts_at')->orderByDesc('id')->paginate(20);
 
         return response()->json(['data' => $records->getCollection()->map(fn ($a) => $this->serialize($a)), 'meta' => ['last_page' => $records->lastPage(), 'current_page' => $records->currentPage()]])->header('Cache-Control', 'private, no-store');
     }
@@ -142,11 +173,11 @@ class PatientBookingController extends Controller
             }
             $policy = $doctor->accountPreferences()['payment_policy'];
             $required = $this->requiredMinor($policy, $service->price_minor);
-            abort_if($required > 0 && ! $this->simulation(), 503, 'بوابة الدفع الحقيقي غير مفعلة.');
+            abort_if($required > 0 && ! $this->simulation() && ! PatientBankTransferService::bankDetails()['available'], 503, 'التحويل البنكي غير متاح حاليًا.');
             $file = DoctorPatient::firstOrCreate(['doctor_id' => $doctor->id, 'patient_id' => $patient->id], ['name' => $patient->name, 'phone' => $patient->phone]);
             $start = CarbonImmutable::parse($data['date'].' '.$data['time'], config('thera.schedule_timezone'))->utc();
             $appointment = new DoctorAppointment(['doctor_id' => $doctor->id, 'doctor_patient_id' => $file->id, 'doctor_facility_id' => $service->doctor_facility_id, 'doctor_service_id' => $service->id, 'patient_name' => $patient->name, 'patient_phone' => $patient->phone, 'service_name' => $service->name, 'price_minor' => $service->price_minor, 'currency' => $service->currency, 'duration_minutes' => $service->duration_minutes, 'starts_at' => $start, 'ends_at' => $start->addMinutes($service->duration_minutes), 'status' => $required > 0 ? 'pending_payment' : 'confirmed', 'source' => DoctorAppointment::SOURCE_PATIENT_APP, 'revision' => 1, 'request_key' => $data['request_key'], 'request_fingerprint' => $fingerprint, 'notes' => $data['notes'] ?? null]);
-            $appointment->forceFill(['is_test' => $this->simulation(), 'payment_policy_snapshot' => $policy, 'hold_expires_at' => $required > 0 ? now()->addMinutes(10) : null])->save();
+            $appointment->forceFill(['is_test' => $this->simulation(), 'payment_policy_snapshot' => $policy, 'hold_expires_at' => $required > 0 ? now()->addMinutes((int) config('patient.bank_transfer.upload_window_minutes', 60)) : null])->save();
             $appointment->events()->create(['doctor_id' => $doctor->id, 'action' => 'created', 'after' => $appointment->auditSnapshot()]);
 
             return $appointment;
@@ -173,6 +204,7 @@ class PatientBookingController extends Controller
             }
             abort_unless((in_array($record->status, ['pending_payment', 'confirmed'], true) || ($record->status === 'completed' && ($record->payment_policy_snapshot['remaining_timing'] ?? null) === 'after_visit')) && ! ($record->status === 'pending_payment' && $record->hold_expires_at->isPast()), 409, 'الحجز غير صالح للدفع.');
             abort_if(PatientPaymentAttempt::where('doctor_appointment_id', $record->id)->where('status', 'pending')->exists(), 409, 'تحقق من محاولة الدفع السابقة أولًا.');
+            abort_if($record->bankTransfers()->where('status', 'pending')->where('review_expires_at', '>', now())->exists(), 409, 'توجد حوالة بانتظار مراجعة إدارة ثيرا.');
             $policy = $record->payment_policy_snapshot;
             $required = max(0, $this->requiredMinor($policy, $record->price_minor) - $record->paidMinor());
             $full = $data['pay_full'] ?? false;
@@ -226,7 +258,7 @@ class PatientBookingController extends Controller
             abort_unless($record->revision === (int) $data['revision'] && in_array($record->status, ['confirmed', 'pending_payment'], true) && $record->starts_at->isFuture() && ! $record->arrived_at && ! $record->visit()->exists(), 409, 'لم يعد تعديل الموعد متاحًا.');
             $before = $record->auditSnapshot();
             if ($data['action'] === 'cancel') {
-                $record->forceFill(['status' => 'cancelled', 'test_paid_minor' => 0, 'revision' => $record->revision + 1])->save();
+                $record->forceFill(['status' => 'cancelled', 'revision' => $record->revision + 1])->save();
                 PatientPaymentAttempt::where('doctor_appointment_id', $record->id)->whereIn('status', ['pending', 'succeeded'])->update(['status' => 'reversed']);
             } else {
                 abort_unless($record->status === 'confirmed', 409);
@@ -237,7 +269,7 @@ class PatientBookingController extends Controller
                 $start = CarbonImmutable::parse($data['date'].' '.$data['time'], config('thera.schedule_timezone'))->utc();
                 $record->update(['starts_at' => $start, 'ends_at' => $start->addMinutes($record->duration_minutes), 'revision' => $record->revision + 1]);
             }
-            $record->events()->create(['doctor_id' => $record->doctor_id, 'action' => $data['action'] === 'cancel' ? 'cancelled' : 'rescheduled', 'before' => $before, 'after' => $record->auditSnapshot(), 'reason' => $data['reason']]);
+            $record->events()->create(['doctor_id' => $record->doctor_id, 'action' => $data['action'] === 'cancel' ? 'cancelled' : 'rescheduled', 'before' => $before, 'after' => $record->auditSnapshot() + ['actor' => 'patient_app'], 'reason' => $data['reason']]);
         });
 
         return response()->json(['data' => $this->serialize($record->fresh())]);

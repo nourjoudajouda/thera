@@ -1,10 +1,14 @@
 <?php
 
 use App\Http\Controllers\Api\V1\PatientAuthController;
+use App\Http\Controllers\Api\V1\PatientBankTransferController;
 use App\Http\Controllers\Api\V1\PatientBookingController;
+use App\Http\Controllers\Api\V1\PatientDiagnosticDepartmentController;
+use App\Http\Controllers\Api\V1\PatientDiagnosticRequestController;
 use App\Http\Controllers\Api\V1\PatientEngagementController;
 use App\Http\Controllers\Api\V1\PatientFamilyController;
 use App\Http\Controllers\Api\V1\PatientRecordController;
+use App\Http\Controllers\Api\V1\PatientRefundController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->middleware('throttle:patient-api')->group(function (): void {
@@ -38,12 +42,23 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:patient-api')->group(
         Route::post('patients/{patient}/consents', [PatientFamilyController::class, 'consent']);
         Route::get('doctors', [PatientBookingController::class, 'doctors']);
         Route::get('doctor-filters', [PatientBookingController::class, 'filters']);
+        Route::get('diagnostic-departments', [PatientDiagnosticDepartmentController::class, 'index']);
+        Route::get('diagnostic-departments/{department}/examinations', [PatientDiagnosticDepartmentController::class, 'examinations'])->whereNumber('department');
+        Route::get('patients/{patient}/diagnostic-requests', [PatientDiagnosticRequestController::class, 'index']);
+        Route::post('patients/{patient}/diagnostic-requests', [PatientDiagnosticRequestController::class, 'store'])->middleware('throttle:patient-sensitive');
+        Route::get('patients/{patient}/diagnostic-requests/{diagnosticRequest}', [PatientDiagnosticRequestController::class, 'show'])->whereNumber('diagnosticRequest');
+        Route::post('patients/{patient}/diagnostic-requests/{diagnosticRequest}/complete', [PatientDiagnosticRequestController::class, 'complete'])->whereNumber('diagnosticRequest')->middleware('throttle:patient-sensitive');
         Route::get('services/{service}/availability', [PatientBookingController::class, 'availability']);
         Route::get('patients/{patient}/appointments', [PatientBookingController::class, 'index']);
         Route::post('patients/{patient}/appointments', [PatientBookingController::class, 'store']);
         Route::get('patients/{patient}/appointments/{appointment}', [PatientBookingController::class, 'show']);
+        Route::get('patients/{patient}/appointments/{appointment}/refunds', [PatientRefundController::class, 'index']);
+        Route::post('patients/{patient}/appointments/{appointment}/refunds', [PatientRefundController::class, 'store'])->middleware('throttle:patient-sensitive');
+        Route::get('patients/{patient}/appointments/{appointment}/refunds/{refund}/proof', [PatientRefundController::class, 'proof']);
         Route::patch('patients/{patient}/appointments/{appointment}', [PatientBookingController::class, 'change']);
         Route::post('patients/{patient}/appointments/{appointment}/payments', [PatientBookingController::class, 'pay']);
+        Route::post('patients/{patient}/appointments/{appointment}/bank-transfers', [PatientBankTransferController::class, 'store'])->middleware('throttle:patient-sensitive');
+        Route::get('patients/{patient}/appointments/{appointment}/bank-transfers/{transfer}/proof', [PatientBankTransferController::class, 'proof']);
         Route::post('patients/{patient}/appointments/{appointment}/payments/resolve', [PatientBookingController::class, 'resolve']);
         Route::post('patients/{patient}/appointments/{appointment}/check-in', [PatientBookingController::class, 'checkIn']);
         Route::get('auth/me', [PatientAuthController::class, 'me']);

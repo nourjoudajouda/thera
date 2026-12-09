@@ -22,9 +22,7 @@
                 <p class="text-xs text-slate-500 mt-1.5 leading-6">ابحث عن منشأة معتمدة وأرسل طلب انضمام؛ ستصبح العضوية نشطة بعد اعتمادها.</p>
             </div>
         @else
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                @foreach ($facilityMemberships as $membership)
-                    @php
+            <div class="table-responsive" tabindex="0"><table class="thera-data-table"><thead><tr><th scope="col">المنشأة</th><th scope="col">النوع / المدينة</th><th scope="col">الصفة</th><th scope="col">حالة العضوية</th><th scope="col">حجوزات THERA</th><th scope="col">الإجراءات</th></tr></thead><tbody>@foreach ($facilityMemberships as $membership)@php
                         $facilityType = match ($membership->facility->type) {
                             'hospital' => 'مستشفى',
                             'medical_center' => 'مركز طبي',
@@ -37,32 +35,7 @@
                             'rejected' => ['مرفوضة', 'bg-red-50 text-red-700 border border-red-200', 'cancel'],
                             default => ['موقوفة', 'bg-red-50 text-red-700 border border-red-200', 'block'],
                         };
-                    @endphp
-                    <div class="min-w-0">
-                        <article class="facility-card p-4 h-full">
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="flex gap-3 min-w-0">
-                                    <div class="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#0466F1] flex items-center justify-center shrink-0">
-                                        <span class="material-symbols-outlined">{{ $membership->facility->type === 'hospital' ? 'local_hospital' : 'apartment' }}</span>
-                                    </div>
-                                    <div class="min-w-0">
-                                        <p class="font-extrabold text-slate-800 mb-1">{{ $membership->facility->name }}</p>
-                                        <p class="text-xs text-slate-500 mb-0">{{ $facilityType }} • {{ $membership->facility->city }}</p>
-                                    </div>
-                                </div>
-                                <span class="status-pill {{ $membershipStatus[1] }} h-7 shrink-0"><span class="material-symbols-outlined text-[15px]">{{ $membershipStatus[2] }}</span>{{ $membershipStatus[0] }}</span>
-                            </div>
-
-                            <div class="mt-4 grid grid-cols-2 gap-2 text-xs">
-                                <div class="min-w-0"><div class="rounded-xl bg-slate-50 p-3 h-full"><span class="text-slate-400">الصفة</span><p class="font-bold text-slate-700 mt-1 mb-0">{{ $membership->role }}</p></div></div>
-                                <div class="min-w-0"><div class="rounded-xl bg-slate-50 p-3 h-full"><span class="text-slate-400">حجوزات THERA</span><p class="font-bold {{ $membership->facility->bookings_enabled ? 'text-emerald-700' : 'text-slate-500' }} mt-1 mb-0">{{ $membership->facility->bookings_enabled ? 'مفعّلة' : 'غير مفعّلة' }}</p></div></div>
-                            </div>
-
-                            @if ($membership->membership_status === 'rejected' && $membership->rejection_reason)
-                                <p class="small text-danger mt-3 mb-0">{{ $membership->rejection_reason }}</p>
-                            @endif
-
-                            <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    @endphp<tr><th scope="row">{{ $membership->facility->name }}</th><td>{{ $facilityType }}<small>{{ $membership->facility->city }}</small></td><td>{{ $membership->role }}</td><td><span class="status-pill {{ $membershipStatus[1] }}">{{ $membershipStatus[0] }}</span>@if($membership->membership_status === 'rejected' && $membership->rejection_reason)<small class="text-danger">{{ $membership->rejection_reason }}</small>@endif</td><td>{{ $membership->facility->bookings_enabled ? 'مفعّلة' : 'غير مفعّلة' }}</td><td class="thera-record-actions"><div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 @if ($membership->membership_status === 'active')
                                     <form action="{{ route('doctor.account.professional-profile.facilities.update', $membership) }}" method="POST">
                                         @csrf
@@ -90,9 +63,20 @@
                                         </form>
                                     @endif
                                 </div>
-                            </div>
-
-                            <div aria-hidden="true" aria-labelledby="facility-details-title-{{ $membership->id }}" class="modal fade profile-modal" id="facility-details-{{ $membership->id }}" tabindex="-1">
+                            </div></td></tr>@endforeach</tbody></table></div>@foreach ($facilityMemberships as $membership)@php
+                        $facilityType = match ($membership->facility->type) {
+                            'hospital' => 'مستشفى',
+                            'medical_center' => 'مركز طبي',
+                            'clinic' => 'عيادة',
+                            default => $membership->facility->type,
+                        };
+                        $membershipStatus = match ($membership->membership_status) {
+                            'active' => ['نشطة', 'bg-emerald-50 text-emerald-700 border border-emerald-200', 'check_circle'],
+                            'pending' => ['قيد المراجعة', 'bg-amber-50 text-amber-700 border border-amber-200', 'pending'],
+                            'rejected' => ['مرفوضة', 'bg-red-50 text-red-700 border border-red-200', 'cancel'],
+                            default => ['موقوفة', 'bg-red-50 text-red-700 border border-red-200', 'block'],
+                        };
+                    @endphp<div aria-hidden="true" aria-labelledby="facility-details-title-{{ $membership->id }}" class="modal fade profile-modal" id="facility-details-{{ $membership->id }}" tabindex="-1">
                                 <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content">
                                 <div class="modal-header"><h4 class="modal-title" id="facility-details-title-{{ $membership->id }}">{{ $membership->facility->name }}</h4><button aria-label="إغلاق" class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
                                 <div class="modal-body">
@@ -103,11 +87,7 @@
                                 </div>
                                 <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal" type="button">إغلاق</button></div>
                                 </div></div>
-                            </div>
-                        </article>
-                    </div>
-                @endforeach
-            </div>
+                            </div>@endforeach
         @endif
 
         @if ($facilityProposals->isNotEmpty())

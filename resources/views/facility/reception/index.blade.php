@@ -21,7 +21,7 @@
         <div class="fq-date"><span class="material-symbols-outlined">calendar_today</span><div><small>{{ __('facility.reception.operation_date') }}</small><strong class="font-num">{{ $day->format('Y/m/d') }}</strong></div></div>
     </section>
 
-    <section class="fq-metrics" aria-label="{{ __('facility.reception.summary') }}">
+    <section class="thera-summary fq-metrics" aria-label="{{ __('facility.reception.summary') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
         @foreach([
             ['expected', __('facility.reception.metrics.expected'), 'calendar_month', 'blue'],
             ['arrived', __('facility.reception.metrics.arrived'), 'how_to_reg', 'green'],
@@ -29,9 +29,9 @@
             ['in_visit', __('facility.reception.metrics.in_visit'), 'stethoscope', 'purple'],
             ['completed', __('facility.reception.metrics.completed'), 'task_alt', 'slate'],
         ] as [$key, $label, $icon, $tone])
-            <article class="fq-metric fq-{{ $tone }}"><div><small>{{ $label }}</small><strong class="font-num">{{ $summary[$key] }}</strong></div><span class="material-symbols-outlined">{{ $icon }}</span></article>
+            <tr><th scope="row">{{ $label }}</th><td><div><strong class="font-num">{{ $summary[$key] }}</strong></div></td></tr>
         @endforeach
-    </section>
+    </tbody></table></div></section>
 
     <div class="fq-layout">
         <section class="fq-panel" aria-labelledby="facility-reception-list-title">
@@ -48,7 +48,7 @@
                 <div class="fq-empty"><span class="material-symbols-outlined">event_busy</span><strong>{{ __('facility.reception.empty') }}</strong><p>{{ __('facility.reception.empty_hint') }}</p><a href="{{ route('facility.appointments.index', ['date' => $day->toDateString()]) }}">{{ __('facility.reception.open_appointments') }}</a></div>
             @else
                 <div class="fq-table-wrap"><table class="fq-table"><thead><tr><th>{{ __('facility.reception.columns.queue') }}</th><th>{{ __('facility.reception.columns.patient_booking') }}</th><th>{{ __('facility.reception.columns.doctor') }}</th><th>{{ __('facility.reception.columns.appointment') }}</th><th>{{ __('facility.reception.columns.arrival') }}</th><th>{{ __('facility.reception.columns.collection') }}</th><th>{{ __('facility.reception.columns.status') }}</th><th>{{ __('facility.reception.columns.action') }}</th></tr></thead><tbody>@foreach($appointments as $appointment)@include('facility.reception.partials.row', ['mobile' => false])@endforeach</tbody></table></div>
-                <div class="fq-mobile-list">@foreach($appointments as $appointment)@include('facility.reception.partials.row', ['mobile' => true])@endforeach</div>
+
             @endif
 
             <footer class="fq-panel-foot"><span>{{ __('facility.reception.operational_data_only') }}</span><span class="font-num">{{ $appointments->count() }} / {{ $summary['expected'] }}</span></footer>

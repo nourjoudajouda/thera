@@ -20,20 +20,33 @@ class PatientRecordReader
         return $pdf->Output('', 'S');
     }
 
-    public function records(Patient $patient): array
+    public function records(Patient $patient, ?string $diagnosticKind = null): array
     {
         $rows = [];
-        foreach (DoctorVisit::whereHas('doctorAppointment.patient', fn ($q) => $q->where('patient_id', $patient->id))->whereNotNull('closed_at')->with(['doctor', 'doctorAppointment'])->get() as $visit) {
+        $visits = $diagnosticKind === null
+            ? DoctorVisit::whereHas('doctorAppointment.patient', fn ($q) => $q->where('patient_id', $patient->id))->whereNotNull('closed_at')->with(['doctor', 'doctorAppointment'])->get()
+            : [];
+        foreach ($visits as $visit) {
             $rows[] = ['key' => 'visit:'.$visit->id, 'type' => 'visit', 'id' => $visit->id, 'title' => 'ملخص الزيارة', 'patient_name' => $visit->doctorAppointment->patient_name, 'date' => $visit->closed_at->toIso8601String(), 'doctor_name' => $visit->doctor->name, 'version' => 1, 'content' => $visit->content, 'stamp_data_uri' => null];
         }
-        foreach (['prescription' => DoctorPrescription::class, 'order' => DoctorDiagnosticOrder::class, 'referral' => DoctorReferral::class] as $type => $class) {
-            $documents = $class::whereHas('doctorVisit.doctorAppointment.patient', fn ($q) => $q->where('patient_id', $patient->id))->where('status', 'approved')->whereNotNull('approved_at')->with(['doctor', 'correction'])->get();
+        $documentTypes = $diagnosticKind === null
+            ? ['prescription' => DoctorPrescription::class, 'order' => DoctorDiagnosticOrder::class, 'referral' => DoctorReferral::class]
+            : ['order' => DoctorDiagnosticOrder::class];
+        foreach ($documentTypes as $type => $class) {
+            $documents = $class::whereHas('doctorVisit.doctorAppointment.patient', fn ($q) => $q->where('patient_id', $patient->id))
+                ->where('status', 'approved')->whereNotNull('approved_at')
+                ->when($diagnosticKind, fn ($query, $kind) => $query->where('kind', $kind))
+                ->with(['doctor', 'correction'])->get();
             foreach ($documents as $document) {
                 $snapshot = $document->issued_snapshot ?? [];
                 $rows[] = ['key' => $type.':'.$document->id, 'type' => $type, 'id' => $document->id, 'title' => ['prescription' => 'وصفة طبية', 'order' => 'طلب فحص', 'referral' => 'إحالة أو متابعة'][$type], 'date' => $document->approved_at->toIso8601String(), 'logo_data_uri' => $snapshot['logo_data_uri'] ?? null, 'doctor_name' => $snapshot['doctor_name'] ?? $document->doctor->name, 'patient_name' => $snapshot['patient_name'] ?? $patient->name, 'version' => $document->document_version, 'content' => $snapshot['content'] ?? $document->content, 'stamp_data_uri' => $snapshot['stamp_data_uri'] ?? null, 'corrected_by' => $document->correction?->approved_at ? $document->correction->id : null];
             }
         }
-        foreach (DoctorExternalReport::whereHas('order.doctorVisit.doctorAppointment.patient', fn ($q) => $q->where('patient_id', $patient->id))->whereNotNull('reviewed_at')->with('order.doctor')->get() as $report) {
+        $reports = DoctorExternalReport::whereHas('order.doctorVisit.doctorAppointment.patient', fn ($q) => $q->where('patient_id', $patient->id))
+            ->when($diagnosticKind, fn ($query, $kind) => $query->whereHas('order', fn ($order) => $order
+                ->where('kind', $kind)->where('status', 'approved')->whereNotNull('approved_at')))
+            ->whereNotNull('reviewed_at')->with('order.doctor')->get();
+        foreach ($reports as $report) {
             $rows[] = ['key' => 'report:'.$report->id, 'file_mime' => $report->file_mime, 'type' => 'report', 'id' => $report->id, 'title' => $report->title, 'date' => $report->reviewed_at->toIso8601String(), 'doctor_name' => $report->order->doctor->name, 'version' => 1, 'content' => ['source' => $report->source_name, 'report_date' => $report->report_date?->format('Y-m-d'), 'review_note' => $report->review_note, 'status' => 'تقرير خارجي راجعه الطبيب'], 'stamp_data_uri' => null];
         }
 
