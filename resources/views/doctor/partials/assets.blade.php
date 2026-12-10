@@ -1,6 +1,6 @@
 @include('partials.favicon')
 @include('alerts')
-<link rel="stylesheet" href="{{ asset('css/doctor-shell.css') }}">
+<link rel="stylesheet" href="{{ asset('css/doctor-shell.css') }}?v={{ filemtime(public_path('css/doctor-shell.css')) }}">
 <script src="{{ asset('js/doctor-translations.js') }}" defer></script>
 <script src="{{ asset('js/doctor-workspace.js') }}" defer></script>
 <script src="{{ asset('js/doctor-shell.js') }}" defer></script>
