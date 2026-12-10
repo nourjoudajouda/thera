@@ -171,7 +171,7 @@ class ProfessionalProfileControllerTest extends TestCase
         $this->assertNull($doctor->fresh()->profile_completed_at);
     }
 
-    public function test_populated_credentials_and_achievements_keep_information_in_table_rows_and_separate_detail_dialogs(): void
+    public function test_populated_credentials_and_achievements_show_cards_and_detail_dialogs(): void
     {
         $doctor = Doctor::factory()->create(['verification_status' => 'verified']);
         $credentials = collect([
@@ -196,20 +196,20 @@ class ProfessionalProfileControllerTest extends TestCase
         $xpath = new \DOMXPath($document);
         $this->assertSame(2, $xpath->query('//*[@data-profile-credential]')->length);
         foreach ($credentials as $credential) {
-            $row = $xpath->query('//*[@data-profile-credential="'.$credential->id.'"]')->item(0);
-            $this->assertStringContainsString($credential->title, $row->textContent);
-            $this->assertStringContainsString($credential->issuer, $row->textContent);
-            $this->assertSame('tr', $row->nodeName);
-            $this->assertSame(1, $xpath->query('ancestor::table', $row)->length);
+            $card = $xpath->query('//article[@data-profile-credential="'.$credential->id.'"]')->item(0);
+            $this->assertNotNull($card);
+            $this->assertStringContainsString($credential->title, $card->textContent);
+            $this->assertStringContainsString($credential->issuer, $card->textContent);
             $modal = $document->getElementById('credential-details-'.$credential->id);
             $this->assertSame(0, $xpath->query('ancestor::table', $modal)->length);
             $this->assertStringContainsString('تحميل ملف الإثبات', $modal->textContent);
         }
         $this->assertSame(2, $xpath->query('//*[@data-profile-achievement]')->length);
         foreach ($achievements as $achievement) {
-            $row = $xpath->query('//*[@data-profile-achievement="'.$achievement->id.'"]')->item(0);
-            $this->assertStringContainsString($achievement->title, $row->textContent);
-            $this->assertStringContainsString($achievement->organization, $row->textContent);
+            $card = $xpath->query('//article[@data-profile-achievement="'.$achievement->id.'"]')->item(0);
+            $this->assertNotNull($card);
+            $this->assertStringContainsString($achievement->title, $card->textContent);
+            $this->assertStringContainsString($achievement->organization, $card->textContent);
             $modal = $document->getElementById('achievement-details-'.$achievement->id);
             $this->assertStringContainsString('حالة الظهور العام', $modal->textContent);
             $this->assertStringContainsString($achievement->title, $modal->textContent);

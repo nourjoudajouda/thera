@@ -45,7 +45,7 @@
         <div class="d-grid gap-4">
             <section class="page-card overflow-hidden">
                 <header class="review-section-header d-flex align-items-center gap-3"><span class="metric-icon bg-primary-subtle text-primary"><span class="material-symbols-outlined">domain</span></span><div><h2 class="h5 fw-bold mb-1">بيانات المنشأة</h2><p class="small text-secondary mb-0">نسخة البيانات المحفوظة وقت إرسال الطلب</p></div></header>
-                <div class="table-responsive" tabindex="0"><table class="table mb-0"><tbody>
+                <div class="review-data-grid">
                     @foreach([
                         ['اسم المركز',$snapshot['name'] ?? $facility->name],
                         ['نوع المنشأة',($snapshot['type'] ?? $facility->type) === 'medical_center' ? 'مركز طبي' : ($snapshot['type'] ?? $facility->type)],
@@ -56,24 +56,30 @@
                         ['البريد الإلكتروني',$snapshot['email'] ?? $facility->email],
                         ['مدير الحساب',$owner?->name],
                     ] as [$label,$value])
-                        <tr><th scope="row">{{ $label }}</th><td>{{ $value ?: 'غير مسجل' }}</td></tr>
+                        <div class="review-data-item"><small>{{ $label }}</small><strong>{{ $value ?: 'غير مسجل' }}</strong></div>
                     @endforeach
-                </tbody></table></div>
+                </div>
             </section>
 
             <section class="page-card overflow-hidden">
                 <header class="review-section-header d-flex align-items-center gap-3"><span class="metric-icon bg-info-subtle text-info"><span class="material-symbols-outlined">badge</span></span><div><h2 class="h5 fw-bold mb-1">بيانات الترخيص</h2><p class="small text-secondary mb-0">تُطابق مع الوثائق الرسمية المرفوعة</p></div></header>
-                <div class="table-responsive" tabindex="0"><table class="table mb-0"><tbody>
-                    <tr><th scope="row">رقم ترخيص المنشأة</th><td dir="ltr">{{ $facilityVerificationRequest->license_number }}</td></tr>
-                    <tr><th scope="row">الجهة المصدرة</th><td>{{ $facilityVerificationRequest->license_issuer }}</td></tr>
-                </tbody></table></div>
+                <div class="review-data-grid">
+                    <div class="review-data-item"><small>رقم ترخيص المنشأة</small><strong dir="ltr">{{ $facilityVerificationRequest->license_number }}</strong></div>
+                    <div class="review-data-item"><small>الجهة المصدرة</small><strong>{{ $facilityVerificationRequest->license_issuer }}</strong></div>
+                </div>
             </section>
 
             <section class="page-card overflow-hidden">
                 <header class="review-section-header d-flex align-items-center justify-content-between gap-3"><div class="d-flex align-items-center gap-3"><span class="metric-icon bg-success-subtle text-success"><span class="material-symbols-outlined">folder_open</span></span><div><h2 class="h5 fw-bold mb-1">وثائق الاعتماد</h2><p class="small text-secondary mb-0">الوثائق خاصة ومتاحة للمراجعة الإدارية فقط</p></div></div><span class="status-badge bg-light text-secondary">{{ $documents->where('uploaded', true)->count() }} من {{ $documents->count() }}</span></header>
-                <div class="table-responsive" tabindex="0"><table class="table mb-0"><thead><tr><th scope="col">الوثيقة</th><th scope="col">المتطلب</th><th scope="col">الملف / الحجم</th><th scope="col">الإجراء</th></tr></thead><tbody>
-@foreach($documents as $document)<tr><th scope="row">{{ $document['label'] }}</th><td>{{ $document['required'] ? 'أساسي' : 'اختياري' }}</td><td>{{ $document['uploaded'] ? $document['original_name'].' · '.number_format(($document['size'] ?? 0) / 1024, 0).' KB' : 'لم يُرفع' }}</td><td>@if($document['uploaded'])<a class="btn btn-sm btn-light border" href="{{ $document['download_url'] }}">تنزيل ومراجعة</a>@endif</td></tr>@endforeach
-</tbody></table></div>
+                <div class="review-section-body d-grid gap-3">
+                    @foreach($documents as $document)
+                        <article class="review-document">
+                            <span class="review-document-icon"><span class="material-symbols-outlined">{{ $document['uploaded'] ? 'task' : 'draft' }}</span></span>
+                            <div class="min-w-0"><div class="d-flex flex-wrap align-items-center gap-2"><strong class="small">{{ $document['label'] }}</strong><span class="badge {{ $document['required'] ? 'text-bg-danger' : 'text-bg-secondary' }}">{{ $document['required'] ? 'أساسي' : 'اختياري' }}</span></div><small class="d-block text-secondary mt-1 text-truncate">{{ $document['uploaded'] ? $document['original_name'].' · '.number_format(($document['size'] ?? 0) / 1024, 0).' KB' : 'لم يُرفع' }}</small></div>
+                            @if($document['uploaded'])<a class="btn btn-sm btn-light border rounded-3 d-inline-flex align-items-center justify-content-center gap-1" href="{{ $document['download_url'] }}"><span class="material-symbols-outlined" style="font-size:17px">download</span>تنزيل ومراجعة</a>@endif
+                        </article>
+                    @endforeach
+                </div>
             </section>
 
             <section class="page-card overflow-hidden">
@@ -88,7 +94,7 @@
 
     <aside class="col-xl-4">
         <div class="d-grid gap-4 review-decision-card">
-<button type="button" class="admin-row-action justify-content-center p-3" data-bs-toggle="modal" data-bs-target="#facility-review-decision"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>{{ $isPending ? 'مراجعة واتخاذ القرار' : 'عرض قرار المراجعة' }}</button>
+            <button type="button" class="admin-row-action justify-content-center p-3" data-bs-toggle="modal" data-bs-target="#facility-review-decision"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>{{ $isPending ? 'مراجعة واتخاذ القرار' : 'عرض قرار المراجعة' }}</button>
 
             <section class="page-card p-4">
                 <h2 class="h6 fw-bold mb-3">مسار المراجعة</h2>
@@ -96,7 +102,7 @@
             </section>
 
             @if($history->count() > 1)
-                <section class="page-card overflow-hidden"><header class="review-section-header"><h2 class="h6 fw-bold mb-0">سجل الطلبات</h2></header><div class="table-responsive" tabindex="0"><table class="table mb-0"><thead><tr><th scope="col">المرجع</th><th scope="col">الحالة</th><th scope="col">التاريخ</th></tr></thead><tbody>@foreach($history as $historyItem)<tr><td>{{ $historyItem->reference }}</td><td>{{ match($historyItem->status){'approved'=>'معتمد','rejected'=>'مرفوض','changes_required'=>'استكمال',default=>'قيد المراجعة'} }}</td><td>{{ $historyItem->submitted_at?->translatedFormat('d F Y') }}</td></tr>@endforeach</tbody></table></div></section>
+                <section class="page-card overflow-hidden"><header class="review-section-header"><h2 class="h6 fw-bold mb-0">سجل الطلبات</h2></header>@foreach($history as $historyItem)<div class="review-history-item p-3"><div class="d-flex align-items-center justify-content-between gap-2"><span class="font-monospace small">{{ $historyItem->reference }}</span><span class="status-badge bg-light text-secondary">{{ match($historyItem->status){'approved'=>'معتمد','rejected'=>'مرفوض','changes_required'=>'استكمال',default=>'قيد المراجعة'} }}</span></div><small class="text-secondary">{{ $historyItem->submitted_at?->translatedFormat('d F Y') }}</small></div>@endforeach</section>
             @endif
         </div>
     </aside>
@@ -110,6 +116,7 @@
         <div class="modal fade" id="{{ $modalId }}" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form method="POST" action="{{ route('admin.approvals.facility-verifications.update', $facilityVerificationRequest) }}" data-thera-confirm="{{ $title }}؟" data-thera-confirm-text="سيُحفظ القرار والملاحظة ويظهران للمركز مباشرة." data-thera-confirm-button="{{ $buttonLabel }}">@csrf @method('PATCH')<input type="hidden" name="decision" value="{{ $decision }}"><div class="modal-header"><h2 class="modal-title h5 fw-bold">{{ $title }}</h2><button type="button" class="btn-close m-0" data-bs-dismiss="modal" aria-label="إغلاق"></button></div><div class="modal-body"><label class="form-label fw-bold" for="review-note-{{ $decision }}">ملاحظة المراجعة</label><textarea class="form-control" id="review-note-{{ $decision }}" name="review_note" rows="5" maxlength="2000" required placeholder="{{ $placeholder }}"></textarea><div class="form-text mt-2">ستظهر هذه الملاحظة في صفحة حالة الاعتماد لدى المركز.</div></div><div class="modal-footer"><button type="button" class="btn btn-light border" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn {{ $buttonClass }}">{{ $buttonLabel }}</button></div></form></div></div></div>
     @endforeach
 @endif
+@endsection
 
 @push('review-modals')
 <div class="modal fade admin-review-modal" id="facility-review-decision" tabindex="-1" aria-labelledby="facility-review-decision-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><header class="modal-header"><div><h2 class="modal-title" id="facility-review-decision-title">قرار مراجعة المركز</h2><p>{{ $snapshot['name'] ?? $facility->name }}</p></div><button type="button" class="btn-close m-0" data-bs-dismiss="modal" aria-label="إغلاق"></button></header><div class="modal-body">
@@ -128,4 +135,3 @@
                 @endif
             </div><footer class="modal-footer"><button type="button" class="btn btn-light border" data-bs-dismiss="modal">إغلاق</button></footer></div></div></div>
 @endpush
-@endsection

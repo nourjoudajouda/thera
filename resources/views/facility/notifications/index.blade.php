@@ -31,16 +31,16 @@
         </div>
     </section>
 
-    <section class="thera-summary fn-metrics" aria-label="{{ __('ملخص الإشعارات') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
+    <section class="fn-metrics" aria-label="{{ __('ملخص الإشعارات') }}">
         @foreach([
             [__('كل الإشعارات'), $counts['all'], 'notifications', 'blue'],
             [__('غير المقروءة'), $counts['unread'], 'mark_email_unread', 'amber'],
             [__('إشعارات اليوم'), $counts['today'], 'today', 'green'],
             [__('التحديثات السريرية'), $counts['clinical'], 'clinical_notes', 'purple'],
         ] as [$label, $count, $icon, $tone])
-            <tr><th scope="row">{{ __($label) }}</th><td><div><strong class="font-num">{{ $count }}</strong></div></td></tr>
+            <article class="fn-metric fn-{{ $tone }}"><div><small>{{ __($label) }}</small><strong class="font-num">{{ $count }}</strong></div><span class="material-symbols-outlined">{{ $icon }}</span></article>
         @endforeach
-    </tbody></table></div></section>
+    </section>
 
     <section class="fn-panel" aria-labelledby="facility-notifications-list-title">
         <header class="fn-panel-head"><div><h2 id="facility-notifications-list-title">{{ __('سجل الإشعارات') }}</h2><p>{{ __('كل العمليات مرتبة من الأحدث، ولا تظهر بيانات أي مركز آخر.') }}</p></div><span class="fn-count">{{ $notifications->total() }} {{ __('إشعار') }}</span></header>

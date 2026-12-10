@@ -43,6 +43,7 @@ class FacilityDashboardControllerTest extends TestCase
 
         $this->actingAs($owner, 'facility')->get(route('facility.dashboard'))->assertOk()
             ->assertViewHas('counts', fn (array $counts): bool => $counts['capacity'] === $expected)
+            ->assertSee('class="facility-metric is-blue"', escape: false)
             ->assertSee(route('facility.appointments.index', ['date' => $day->toDateString()]), false);
         $this->travelBack();
     }

@@ -28,16 +28,16 @@
         @unless($date->isToday())<a class="fsc-today" href="{{ route('facility.schedules.index', $filtersWithoutDate) }}" data-facility-ajax-link>{{ __('العودة إلى اليوم') }}</a>@endunless
     </section>
 
-    <section class="thera-summary fsc-metrics" aria-label="{{ __('ملخص الجداول') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
+    <section class="fsc-metrics" aria-label="{{ __('ملخص الجداول') }}">
         @foreach([
             [__('الأطباء المعروضون'), $counts['doctors'], 'groups', 'blue'],
             [__('في الدوام'), $counts['working'], 'schedule', 'green'],
             [__('الحجوزات'), $counts['booked'], 'event', 'purple'],
             [__('السعة المتبقية'), $counts['remaining'], 'event_available', 'amber'],
         ] as [$label, $count, $icon, $tone])
-            <tr><th scope="row">{{ __($label) }}</th><td><div><strong class="font-num">{{ $count }}</strong></div></td></tr>
+            <article class="fsc-metric is-{{ $tone }}"><div><small>{{ __($label) }}</small><strong class="font-num">{{ $count }}</strong></div><span class="material-symbols-outlined">{{ $icon }}</span></article>
         @endforeach
-    </tbody></table></div></section>
+    </section>
 
     <section class="fsc-panel" aria-labelledby="facility-schedule-list-title">
         <header class="fsc-panel-head"><div><h2 id="facility-schedule-list-title">{{ __('تغطية الأطباء اليومية') }}</h2><p>{{ __('السعة محسوبة للمنشأة الحالية، مع استبعاد المواعيد الملغاة والمنتهية.') }}</p></div><span class="fsc-result-count"><b class="font-num">{{ $rows->count() }}</b> {{ __('نتيجة') }}</span></header>

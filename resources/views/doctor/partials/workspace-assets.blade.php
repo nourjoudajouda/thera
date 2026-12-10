@@ -8,7 +8,7 @@
 <style>
     html,body,input,select,textarea,button{font-family:'Tajawal',sans-serif}body{background:#f6f9fc;color:#0b1020;overflow-x:hidden}
     .material-symbols-outlined{font-size:22px;line-height:1;vertical-align:middle}.font-num{font-family:'Inter',sans-serif}
-    #app-sidebar{width:268px;background:#16243e!important;transition:width .25s;height:100dvh;overflow:visible}
+    #app-sidebar{width:268px;transition:width .25s;height:100dvh;overflow:visible}
     #app-sidebar a{text-decoration:none}#app-sidebar .workspace-nav-active{background:#0495f6;color:white!important;box-shadow:0 4px 15px #0495f630}
     #app-sidebar.sidebar-collapsed{width:72px}#app-sidebar.sidebar-collapsed.sidebar-hovered{width:268px;box-shadow:0 10px 30px #0f172a40}
     #app-sidebar.sidebar-collapsed:not(.sidebar-hovered) .nav-label,#app-sidebar.sidebar-collapsed:not(.sidebar-hovered) .group-heading,#app-sidebar.sidebar-collapsed:not(.sidebar-hovered) .doctor-meta,#app-sidebar.sidebar-collapsed:not(.sidebar-hovered) .sidebar-brand-text{display:none}

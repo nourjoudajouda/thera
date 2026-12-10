@@ -44,13 +44,13 @@
             </div>
         @endif
 
-        <section class="thera-summary rs-stats" aria-label="{{ __('facility.appointments.summary') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
-            <tr><th scope="row">{{ __('facility.appointments.stats.total') }}</th><td><div><strong>{{ $summary['total'] }}</strong></div></td></tr>
-            <tr><th scope="row">{{ __('facility.appointments.stats.reschedulable') }}</th><td><div><strong>{{ $summary['reschedulable'] }}</strong></div></td></tr>
-            <tr><th scope="row">{{ __('facility.appointments.stats.rescheduled') }}</th><td><div><strong>{{ $summary['rescheduled'] }}</strong></div></td></tr>
-            <tr><th scope="row">{{ __('facility.appointments.stats.arrived_completed') }}</th><td><div><strong>{{ $summary['arrived_or_completed'] }}</strong></div></td></tr>
-            <tr><th scope="row">{{ __('facility.appointments.stats.today') }}</th><td><div><strong>{{ $summary['today'] }}</strong></div></td></tr>
-        </tbody></table></div></section>
+        <section class="rs-stats" aria-label="{{ __('facility.appointments.summary') }}">
+            <article class="rs-stat blue"><div><strong>{{ $summary['total'] }}</strong><small>{{ __('facility.appointments.stats.total') }}</small></div><span class="rs-stat-ic material-symbols-outlined">calendar_month</span></article>
+            <article class="rs-stat amber"><div><strong>{{ $summary['reschedulable'] }}</strong><small>{{ __('facility.appointments.stats.reschedulable') }}</small></div><span class="rs-stat-ic material-symbols-outlined">edit_calendar</span></article>
+            <article class="rs-stat green"><div><strong>{{ $summary['rescheduled'] }}</strong><small>{{ __('facility.appointments.stats.rescheduled') }}</small></div><span class="rs-stat-ic material-symbols-outlined">event_repeat</span></article>
+            <article class="rs-stat purple"><div><strong>{{ $summary['arrived_or_completed'] }}</strong><small>{{ __('facility.appointments.stats.arrived_completed') }}</small></div><span class="rs-stat-ic material-symbols-outlined">how_to_reg</span></article>
+            <article class="rs-stat cyan"><div><strong>{{ $summary['today'] }}</strong><small>{{ __('facility.appointments.stats.today') }}</small></div><span class="rs-stat-ic material-symbols-outlined">today</span></article>
+        </section>
 
         <section class="rs-card" aria-labelledby="facility-appointments-list-title">
             <header class="rs-card-head">
@@ -106,7 +106,11 @@
                         </tbody>
                     </table>
                 </div>
-
+                <div class="rs-mobile">
+                    @foreach($appointments as $appointment)
+                        @include('facility.appointments.partials.row', ['mobile' => true])
+                    @endforeach
+                </div>
             @endif
 
             <footer class="rs-card-footer">

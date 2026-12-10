@@ -1,3 +1,7 @@
+#app-sidebar.offcanvas-lg {
+    background-color: #16243e !important;
+}
+
 #app-sidebar #sidebar-nav-container .nav-item{font-size:14px;white-space:nowrap}
 #app-sidebar #sidebar-nav-container .nav-label{white-space:nowrap;line-height:1.5}
 .doctor-shell-popover{position:absolute;top:calc(100% + 10px);inset-inline-end:0;width:340px;max-width:calc(100vw - 24px);padding:12px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 12px 35px #0f172a26;z-index:1080;color:#334155;max-height:calc(100dvh - 90px);overflow:auto;text-align:start;font-size:14px}

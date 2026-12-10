@@ -8,13 +8,23 @@
         @if ($credentials->isEmpty())
             <div class="onboarding-empty"><span class="material-symbols-outlined">workspace_premium</span><p class="font-extrabold text-slate-800">لا توجد مؤهلات مضافة</p><p class="text-xs text-slate-500 mt-1.5 leading-6">أضف أول مؤهل أو شهادة مع ملف الإثبات.</p></div>
         @else
-            <div class="table-responsive" tabindex="0" id="credential-list"><table class="thera-data-table"><thead><tr><th scope="col">المؤهل</th><th scope="col">الجهة / البلد</th><th scope="col">السنة</th><th scope="col">النوع</th><th scope="col">حالة التحقق</th><th scope="col">الإجراء</th></tr></thead><tbody>@foreach ($credentials as $credential)@php
+            <div class="flex flex-col gap-3" id="credential-list">
+                @foreach ($credentials as $credential)
+                    @php
                         $credentialType = match ($credential->type) { 'qualification' => 'مؤهل', 'certificate' => 'شهادة', 'fellowship' => 'زمالة', 'board' => 'بورد', default => $credential->type };
                         $status = match ($credential->verification_status) { 'verified' => ['موثّق', 'bg-emerald-50 text-emerald-700 border border-emerald-200'], 'rejected' => ['مرفوض', 'bg-red-50 text-red-700 border border-red-200'], default => ['قيد المراجعة', 'bg-amber-50 text-amber-700 border border-amber-200'] };
-                    @endphp<tr data-profile-credential="{{ $credential->id }}"><th scope="row">{{ $credential->title }}</th><td>{{ $credential->issuer }}<small>{{ $credential->country }}</small></td><td>{{ $credential->issued_on->year }}</td><td>{{ $credentialType }}</td><td><span class="status-pill {{ $status[1] }}">{{ $status[0] }}</span></td><td><button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#credential-details-{{ $credential->id }}" type="button">{{ $credential->verification_status === 'verified' ? 'عرض التفاصيل' : 'عرض المستند' }}</button></td></tr>@endforeach</tbody></table></div>@foreach ($credentials as $credential)@php
-                        $credentialType = match ($credential->type) { 'qualification' => 'مؤهل', 'certificate' => 'شهادة', 'fellowship' => 'زمالة', 'board' => 'بورد', default => $credential->type };
-                        $status = match ($credential->verification_status) { 'verified' => ['موثّق', 'bg-emerald-50 text-emerald-700 border border-emerald-200'], 'rejected' => ['مرفوض', 'bg-red-50 text-red-700 border border-red-200'], default => ['قيد المراجعة', 'bg-amber-50 text-amber-700 border border-amber-200'] };
-                    @endphp<div aria-hidden="true" aria-labelledby="credential-details-title-{{ $credential->id }}" class="modal fade profile-modal" id="credential-details-{{ $credential->id }}" tabindex="-1">
+                    @endphp
+                    <article class="credential-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4" data-profile-credential="{{ $credential->id }}">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <p class="font-extrabold text-slate-800">{{ $credential->title }}</p>
+                                <span class="status-pill {{ $status[1] }} h-6">{{ $status[0] }}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-2">{{ $credential->issuer }} • {{ $credential->country }} • {{ $credential->issued_on->year }}</p>
+                        </div>
+                        <button class="text-xs font-bold text-[#0495F6] hover:text-[#0466F1] shrink-0" data-bs-toggle="modal" data-bs-target="#credential-details-{{ $credential->id }}" type="button">{{ $credential->verification_status === 'verified' ? 'عرض التفاصيل' : 'عرض المستند' }}</button>
+                    </article>
+                    <div aria-hidden="true" aria-labelledby="credential-details-title-{{ $credential->id }}" class="modal fade profile-modal" id="credential-details-{{ $credential->id }}" tabindex="-1">
                         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content">
                             <div class="modal-header"><h4 class="modal-title" id="credential-details-title-{{ $credential->id }}">{{ $credential->verification_status === 'verified' ? 'تفاصيل المؤهل' : 'عرض المستند' }}</h4><button aria-label="إغلاق" class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
                             <div class="modal-body">
@@ -54,7 +64,9 @@
                                 @endif
                             </div>
                         </div></div>
-                    </div>@endforeach
+                    </div>
+                @endforeach
+            </div>
         @endif
     </div>
 

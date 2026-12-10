@@ -81,9 +81,13 @@ window.initDoctorSchedule = () => {
         if (result.isConfirmed) { periods.splice(index,1); renderWeekly(); }
     };
     const renderWeekly = () => {
-        const tbody=$('weekly-schedule-body'); tbody.replaceChildren();
+        const tbody=$('weekly-schedule-body'), mobile=$('schedule-mobile-list'); tbody.replaceChildren(); mobile.replaceChildren();
         state.days.forEach((label,day)=>{
             const rows=periods.map((period,index)=>({period,index})).filter(row=>row.period.weekday===day).sort((a,b)=>a.period.start.localeCompare(b.period.start));
+            const card=element('article',undefined,'schedule-day-card');
+            const heading=element('div',undefined,'d-flex justify-content-between align-items-center gap-2 mb-2');
+            heading.append(element('h3',label,'h6 fw-bold mb-0'),actionButton('إضافة فترة',()=>openPeriod(null,day))); card.append(heading);
+            if (!rows.length) card.append(element('p','عطلة — لا يوجد دوام','small text-secondary mb-0'));
             for (const {period,index} of rows) {
                 const row=element('tr'); const dayCell=element('td',label,'fw-bold text-nowrap');
                 const status=element('td');status.append(element('span','دوام','schedule-work-label'));
@@ -94,8 +98,11 @@ window.initDoctorSchedule = () => {
                 box.append(actionButton('تعديل',()=>openPeriod(index,day)),actionButton('حذف',()=>removePeriod(index),'outline-danger'));
                 if(index===rows[rows.length-1].index)box.append(actionButton('إضافة فترة',()=>openPeriod(null,day)));
                 actions.append(box); row.append(dayCell,status,start,end,details,actions); tbody.append(row);
+                const periodCard=element('div',undefined,'border-top pt-3 mt-3'); periodCard.append(element('p',`${period.start} – ${period.end}`,'schedule-time fw-bold small mb-2'),element('p',serviceNames(period.service_ids),'small text-break mb-2'),element('p',breakSummary(period.breaks),'schedule-break-label mb-3'));
+                const mobileActions=element('div',undefined,'schedule-actions'); mobileActions.append(actionButton('تعديل',()=>openPeriod(index,day)),actionButton('حذف',()=>removePeriod(index),'outline-danger')); periodCard.append(mobileActions); card.append(periodCard);
             }
             if(!rows.length){const tr=element('tr'); tr.append(element('td',label,'fw-bold text-nowrap'),element('td','عطلة','small text-secondary'),element('td','—'),element('td','—'),element('td','')); const td=element('td'); td.append(actionButton('إضافة فترة',()=>openPeriod(null,day))); tr.append(td); tbody.append(tr);}
+            mobile.append(card);
         });
         let total=0; for(const period of periods) total+=minutes(period.end)-minutes(period.start)-period.breaks.reduce((sum,b)=>sum+minutes(b.end)-minutes(b.start),0);
         $('summary-days').textContent = new Set(periods.map(period=>period.weekday)).size;

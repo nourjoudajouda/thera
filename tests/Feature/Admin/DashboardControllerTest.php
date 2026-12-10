@@ -26,6 +26,7 @@ class DashboardControllerTest extends TestCase
             ->assertOk()
             ->assertViewHas('doctorCount', 6)
             ->assertViewHas('pendingTotal', 3)
+            ->assertSee('class="admin-panel admin-kpi"', escape: false)
             ->assertSee('طلبات الاعتماد')
             ->assertSee('data-admin-pending-count="3"', escape: false)
             ->assertSee('عربي (AR)')

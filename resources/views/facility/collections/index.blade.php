@@ -29,12 +29,12 @@
             ['remaining', __('المتبقي للتحصيل'), 'pending_actions', 'amber'],
         ];
     @endphp
-    <section class="thera-summary fcl-metrics" aria-label="{{ __('ملخص التحصيل') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
+    <section class="fcl-metrics" aria-label="{{ __('ملخص التحصيل') }}">
         @foreach($metricDefinitions as [$key, $label, $icon, $tone])
-            <tr><th scope="row">{{ __($label) }}</th><td><div>@forelse($totals as $currency => $values)<strong class="font-num">{{ App\Models\DoctorAppointment::formatMoney($values[$key], $currency) }} <i>{{ $currency }}</i></strong>@empty<strong>—</strong>@endforelse</div></td></tr>
+            <article class="fcl-metric is-{{ $tone }}"><div><small>{{ __($label) }}</small>@forelse($totals as $currency => $values)<strong class="font-num">{{ App\Models\DoctorAppointment::formatMoney($values[$key], $currency) }} <i>{{ $currency }}</i></strong>@empty<strong>—</strong>@endforelse</div><span class="material-symbols-outlined">{{ $icon }}</span></article>
         @endforeach
-        <tr><th scope="row">{{ __('مواعيد بمبلغ متبقٍ') }}</th><td><div><strong class="font-num">{{ $openCount }}</strong><em>{{ __('تحتاج متابعة تحصيل') }}</em></div></td></tr>
-    </tbody></table></div></section>
+        <article class="fcl-metric is-purple"><div><small>{{ __('مواعيد بمبلغ متبقٍ') }}</small><strong class="font-num">{{ $openCount }}</strong><em>{{ __('تحتاج متابعة تحصيل') }}</em></div><span class="material-symbols-outlined">assignment_late</span></article>
+    </section>
 
     <section class="fcl-panel" aria-labelledby="facility-collections-list-title">
         <header class="fcl-panel-head"><div><h2 id="facility-collections-list-title">{{ __('سجل تحصيل المواعيد') }}</h2><p>{{ __('لا تُجمع العملات المختلفة معًا، ولا تُحذف القيود السابقة عند التصحيح.') }}</p></div><span class="fcl-count"><b class="font-num">{{ $appointments->total() }}</b> {{ __('موعد') }}</span></header>

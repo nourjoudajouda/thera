@@ -30,6 +30,7 @@ class DoctorDashboardControllerTest extends TestCase
         $this->actingAs(Doctor::factory()->create(['name' => '<script>alert(1)</script>']), 'doctor')
             ->get(route('doctor.dashboard'))->assertOk()
             ->assertViewHas('counts', ['appointments' => 0, 'waiting' => 0, 'ready' => 0, 'reports' => 0, 'followups' => 0])
+            ->assertSee('class="dashboard-original-metrics"', escape: false)
             ->assertSee('لا يوجد مرضى جاهزون الآن.')->assertSee('id="practice-page-state"', false)
             ->assertSee('doctor-dashboard.css')->assertSee('doctor-practice-ajax.js')
             ->assertDontSee('<script>alert(1)</script>', false)->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)

@@ -50,12 +50,24 @@
         </div>
     @endif
 
-    <section class="thera-summary facility-doctor-metrics" aria-label="{{ __('facility.doctors.index.summary') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
-        <tr><th scope="row">{{ __('facility.doctors.index.metrics.total') }}</th><td><div><strong>{{ $counts['total'] }}</strong><small>{{ __('facility.doctors.index.metrics.total_hint') }}</small></div></td></tr>
-        <tr><th scope="row">{{ __('facility.doctors.index.metrics.active') }}</th><td><div><strong>{{ $counts['active'] }}</strong><small>{{ __('facility.doctors.index.metrics.active_hint') }}</small></div></td></tr>
-        <tr><th scope="row">{{ __('facility.doctors.index.metrics.pending') }}</th><td><div><strong>{{ $counts['pending'] }}</strong><small>{{ __('facility.doctors.index.metrics.pending_hint') }}</small></div></td></tr>
-        <tr><th scope="row">{{ __('facility.doctors.index.metrics.suspended') }}</th><td><div><strong>{{ $counts['suspended'] }}</strong><small>{{ __('facility.doctors.index.metrics.suspended_hint') }}</small></div></td></tr>
-    </tbody></table></div></section>
+    <section class="facility-doctor-metrics" aria-label="{{ __('facility.doctors.index.summary') }}">
+        <article class="facility-doctor-metric is-total">
+            <span class="material-symbols-outlined">groups</span>
+            <div><strong>{{ $counts['total'] }}</strong><span>{{ __('facility.doctors.index.metrics.total') }}</span><small>{{ __('facility.doctors.index.metrics.total_hint') }}</small></div>
+        </article>
+        <article class="facility-doctor-metric is-active">
+            <span class="material-symbols-outlined">verified_user</span>
+            <div><strong>{{ $counts['active'] }}</strong><span>{{ __('facility.doctors.index.metrics.active') }}</span><small>{{ __('facility.doctors.index.metrics.active_hint') }}</small></div>
+        </article>
+        <article class="facility-doctor-metric is-pending">
+            <span class="material-symbols-outlined">mark_email_unread</span>
+            <div><strong>{{ $counts['pending'] }}</strong><span>{{ __('facility.doctors.index.metrics.pending') }}</span><small>{{ __('facility.doctors.index.metrics.pending_hint') }}</small></div>
+        </article>
+        <article class="facility-doctor-metric is-suspended">
+            <span class="material-symbols-outlined">pause_circle</span>
+            <div><strong>{{ $counts['suspended'] }}</strong><span>{{ __('facility.doctors.index.metrics.suspended') }}</span><small>{{ __('facility.doctors.index.metrics.suspended_hint') }}</small></div>
+        </article>
+    </section>
 
     <section class="facility-panel facility-doctors-panel">
         <header class="facility-doctors-panel-head">
@@ -175,7 +187,38 @@
             </table>
         </div>
 
-
+        <div class="facility-doctors-mobile">
+            @foreach ($memberships as $membership)
+                @php
+                    $doctorSpecialty = $membership->doctor->primarySpecialtyAssignment?->specialty;
+                    $statusLabel = match ($membership->membership_status) { 'active' => __('facility.doctors.index.statuses.active'), 'suspended' => __('facility.doctors.index.statuses.suspended'), 'ended' => __('facility.doctors.index.statuses.ended'), default => __('facility.doctors.index.statuses.membership_pending') };
+                @endphp
+                <article data-doctor-record data-search="{{ $membership->doctor->name }} {{ $membership->doctor->email }} {{ $specialtyName($doctorSpecialty) }}" data-specialty="{{ $doctorSpecialty?->id ?: 'none' }}" data-status="{{ $membership->membership_status }}">
+                    <header><div class="facility-doctor-identity"><span>{{ mb_substr($membership->doctor->name, 0, 1) }}</span><div><strong>{{ $membership->doctor->name }}</strong><small dir="ltr">{{ $membership->doctor->email }}</small></div></div><span class="facility-doctor-status is-{{ $membership->membership_status }}">{{ $statusLabel }}</span></header>
+                    <dl><div><dt>{{ __('facility.doctors.index.mobile.specialty') }}</dt><dd>{{ $specialtyName($doctorSpecialty) }}</dd></div><div><dt>{{ __('facility.doctors.index.mobile.role') }}</dt><dd>{{ $roleLabel($membership->role) }}</dd></div><div><dt>{{ __('facility.doctors.index.mobile.active_services') }}</dt><dd>{{ $membership->active_services_count }}</dd></div><div><dt>{{ __('facility.doctors.index.mobile.capacity') }}</dt><dd>{{ $membership->schedule?->is_active ? __('facility.doctors.index.appointment_capacity', ['count' => $membership->schedule->daily_capacity]) : __('facility.doctors.index.not_specified') }}</dd></div></dl>
+                    <footer>
+                        <a href="{{ route('facility.doctors.show', $membership) }}" class="facility-secondary-button"><span class="material-symbols-outlined">manage_accounts</span>{{ __('facility.doctors.index.membership_details') }}</a>
+                        @if (in_array($membership->membership_status, ['active', 'suspended', 'pending'], true))
+                            <button type="button" class="facility-secondary-button" data-doctor-membership-edit data-facility-modal-open="doctor-membership-modal" data-action="{{ route('facility.doctors.update', $membership) }}" data-name="{{ $membership->doctor->name }}" data-role="{{ $membership->role }}" data-status="{{ $membership->membership_status === 'pending' ? 'active' : $membership->membership_status }}"><span class="material-symbols-outlined">settings</span>{{ __('facility.doctors.index.edit_membership') }}</button>
+                        @endif
+                    </footer>
+                </article>
+            @endforeach
+            @foreach ($invitations as $invitation)
+                @php
+                    $invitationStatusLabel = match ($invitation->status) {
+                        App\Models\FacilityDoctorInvitation::STATUS_REJECTED => __('facility.doctors.index.statuses.rejected'),
+                        App\Models\FacilityDoctorInvitation::STATUS_CANCELLED => __('facility.doctors.index.statuses.cancelled'),
+                        default => __('facility.doctors.index.statuses.invitation_pending'),
+                    };
+                @endphp
+                <article data-doctor-record data-search="{{ $invitation->name }} {{ $invitation->email }} {{ $specialtyName($invitation->specialty) }}" data-specialty="{{ $invitation->specialty_id }}" data-status="{{ $invitation->status }}">
+                    <header><div class="facility-doctor-identity is-invited"><span>{{ mb_substr($invitation->name, 0, 1) }}</span><div><strong>{{ $invitation->name }}</strong><small dir="ltr">{{ $invitation->email }}</small></div></div><span class="facility-doctor-status is-{{ $invitation->status }}">{{ $invitationStatusLabel }}</span></header>
+                    <dl><div><dt>{{ __('facility.doctors.index.mobile.specialty') }}</dt><dd>{{ $specialtyName($invitation->specialty) }}</dd></div><div><dt>{{ __('facility.doctors.index.mobile.role') }}</dt><dd>{{ $roleLabel($invitation->role) }}</dd></div><div><dt>{{ __('facility.doctors.index.mobile.services') }}</dt><dd>—</dd></div><div><dt>{{ __('facility.doctors.index.mobile.capacity') }}</dt><dd>—</dd></div></dl>
+                    <footer>@if($invitation->status === App\Models\FacilityDoctorInvitation::STATUS_PENDING)<form method="POST" action="{{ route('facility.doctor-invitations.destroy', $invitation) }}" data-facility-ajax data-facility-confirm="{{ __('facility.doctors.index.cancel_invitation_title') }}" data-facility-confirm-text="{{ __('facility.doctors.index.cancel_invitation_text', ['name' => $invitation->name]) }}">@csrf @method('DELETE')<button type="submit" class="facility-secondary-button is-danger"><span class="material-symbols-outlined">mail_lock</span>{{ __('facility.doctors.index.cancel_invitation') }}</button></form>@else<span class="facility-invitation-history-label"><span class="material-symbols-outlined">history</span>{{ __('facility.doctors.index.saved_in_invitation_history') }}</span>@endif</footer>
+                </article>
+            @endforeach
+        </div>
 
         <div id="facility-doctors-empty" class="facility-doctors-empty" @if ($counts['total'] > 0) hidden @endif>
             <span class="material-symbols-outlined">person_search</span>

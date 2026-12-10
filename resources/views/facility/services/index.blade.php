@@ -27,16 +27,16 @@
         @endif
     </section>
 
-    <section class="thera-summary fsv-metrics" aria-label="{{ __('ملخص الخدمات') }}"><div class="table-responsive" tabindex="0"><table class="thera-data-table thera-summary-table"><thead><tr><th scope="col">{{ __('المؤشر') }}</th><th scope="col">{{ __('القيمة') }}</th></tr></thead><tbody>
+    <section class="fsv-metrics" aria-label="{{ __('ملخص الخدمات') }}">
         @foreach([
             [__('خدمات الكتالوج'), $counts['catalog'], 'inventory_2', 'blue'],
             [__('خدمات كتالوج نشطة'), $counts['active_catalog'], 'verified', 'green'],
             [__('روابط خدمات الأطباء'), $counts['doctor_services'], 'stethoscope', 'purple'],
             [__('مفعلة للحجز'), $counts['booking_enabled'], 'event_available', 'amber'],
         ] as [$label, $count, $icon, $tone])
-            <tr><th scope="row">{{ __($label) }}</th><td><div><strong class="font-num">{{ $count }}</strong></div></td></tr>
+            <article class="fsv-metric fsv-{{ $tone }}"><div><small>{{ __($label) }}</small><strong class="font-num">{{ $count }}</strong></div><span class="material-symbols-outlined">{{ $icon }}</span></article>
         @endforeach
-    </tbody></table></div></section>
+    </section>
 
     <section class="fsv-panel" aria-labelledby="facility-services-list-title">
         <header class="fsv-panel-head">

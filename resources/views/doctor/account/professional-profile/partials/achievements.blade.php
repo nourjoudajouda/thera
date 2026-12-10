@@ -8,13 +8,20 @@
         @if ($achievements->isEmpty())
             <div class="onboarding-empty"><span class="material-symbols-outlined">military_tech</span><p class="font-extrabold text-slate-800">لا توجد إنجازات مضافة</p><p class="text-xs text-slate-500 mt-1.5 leading-6">أضف إنجازًا مهنيًا وأرفق إثباته لإرساله للمراجعة.</p></div>
         @else
-            <div class="table-responsive" tabindex="0" id="achievement-list"><table class="thera-data-table"><thead><tr><th scope="col">الإنجاز</th><th scope="col">الجهة / السنة</th><th scope="col">النوع</th><th scope="col">حالة التحقق</th><th scope="col">الوصف / الملاحظة</th><th scope="col">الإجراء</th></tr></thead><tbody>@foreach ($achievements as $achievement)@php
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" id="achievement-list">
+                @foreach ($achievements as $achievement)
+                    @php
                         $achievementType = match ($achievement->type) { 'award' => 'جائزة', 'accreditation' => 'اعتماد', 'honor' => 'تكريم', 'professional' => 'إنجاز مهني', default => $achievement->type };
                         $status = match ($achievement->verification_status) { 'verified' => ['موثّق', 'bg-emerald-50 text-emerald-700 border border-emerald-200'], 'rejected' => ['مرفوض', 'bg-red-50 text-red-700 border border-red-200'], default => ['قيد التحقق', 'bg-amber-50 text-amber-700 border border-amber-200'] };
-                    @endphp<tr data-profile-achievement="{{ $achievement->id }}"><th scope="row">{{ $achievement->title }}</th><td>{{ $achievement->organization }}<small>{{ $achievement->year }}</small></td><td>{{ $achievementType }}</td><td><span class="status-pill {{ $status[1] }}">{{ $status[0] }}</span></td><td>{{ $achievement->description }}@if($achievement->verification_status === 'rejected' && $achievement->rejection_reason)<small class="text-danger">{{ $achievement->rejection_reason }}</small>@endif</td><td><button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#achievement-details-{{ $achievement->id }}" type="button">عرض التفاصيل</button></td></tr>@endforeach</tbody></table></div>@foreach ($achievements as $achievement)@php
-                        $achievementType = match ($achievement->type) { 'award' => 'جائزة', 'accreditation' => 'اعتماد', 'honor' => 'تكريم', 'professional' => 'إنجاز مهني', default => $achievement->type };
-                        $status = match ($achievement->verification_status) { 'verified' => ['موثّق', 'bg-emerald-50 text-emerald-700 border border-emerald-200'], 'rejected' => ['مرفوض', 'bg-red-50 text-red-700 border border-red-200'], default => ['قيد التحقق', 'bg-amber-50 text-amber-700 border border-amber-200'] };
-                    @endphp<div aria-hidden="true" aria-labelledby="achievement-details-title-{{ $achievement->id }}" class="modal fade profile-modal" id="achievement-details-{{ $achievement->id }}" tabindex="-1">
+                    @endphp
+                    <div class="min-w-0">
+                        <article class="achievement-card p-4 h-full flex flex-col" data-profile-achievement="{{ $achievement->id }}">
+                            <div class="flex items-start justify-between gap-3"><div><span class="text-[11px] font-bold {{ $achievement->type === 'award' ? 'text-amber-700 bg-amber-50' : 'text-purple-600 bg-purple-50' }} px-2 py-1 rounded-lg">{{ $achievementType }}</span><p class="font-extrabold text-slate-800 mt-3 mb-1">{{ $achievement->title }}</p><p class="text-xs text-slate-500 mt-1.5">{{ $achievement->organization }} • {{ $achievement->year }}</p></div><span class="status-pill {{ $status[1] }} h-7 shrink-0">{{ $status[0] }}</span></div>
+                            <p class="text-sm text-slate-600 leading-7 mt-3 mb-0">{{ $achievement->description }}</p>
+                            @if ($achievement->verification_status === 'rejected' && $achievement->rejection_reason)<p class="small text-danger mt-2 mb-0">{{ $achievement->rejection_reason }}</p>@endif
+                            <div class="mt-4 pt-3 border-t border-slate-100 flex justify-end"><button class="text-xs font-bold text-[#0495F6] hover:text-[#0466F1]" data-bs-toggle="modal" data-bs-target="#achievement-details-{{ $achievement->id }}" type="button">عرض التفاصيل</button></div>
+                        </article>
+                        <div aria-hidden="true" aria-labelledby="achievement-details-title-{{ $achievement->id }}" class="modal fade profile-modal" id="achievement-details-{{ $achievement->id }}" tabindex="-1">
                             <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content">
                                 <div class="modal-header"><h4 class="modal-title" id="achievement-details-title-{{ $achievement->id }}">تفاصيل الإنجاز المهني</h4><button aria-label="إغلاق" class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
                                 <div class="modal-body">
@@ -39,7 +46,10 @@
                                 @if ($achievement->verification_status !== 'verified')<form action="{{ route('doctor.account.professional-profile.achievements.destroy', $achievement) }}" method="POST" data-thera-confirm="هل تريد حذف هذا الإنجاز؟" data-thera-confirm-button="نعم، متابعة" data-thera-confirm-icon="warning">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger" type="submit" data-i18n="حذف">حذف</button></form>@endif
                             </div></div>
                             </div></div>
-                        </div>@endforeach
+                        </div>
+                    </div>
+                @endforeach
+            </div>
         @endif
     </div>
 
