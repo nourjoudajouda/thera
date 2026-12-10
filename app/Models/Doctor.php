@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\DoctorResetPassword;
 use Database\Factories\DoctorFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -78,6 +79,11 @@ class Doctor extends Authenticatable
 
     /** @use HasFactory<DoctorFactory> */
     use HasFactory, Notifiable;
+
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify(new DoctorResetPassword($token));
+    }
 
     public function specialtyAssignments(): HasMany
     {

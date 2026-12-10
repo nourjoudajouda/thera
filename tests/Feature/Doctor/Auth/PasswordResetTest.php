@@ -3,11 +3,14 @@
 namespace Tests\Feature\Doctor\Auth;
 
 use App\Models\Doctor;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\DoctorResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase
@@ -35,7 +38,32 @@ class PasswordResetTest extends TestCase
             ->assertRedirect(route('doctor.login'))
             ->assertSessionHas('recovery_status');
 
-        Notification::assertSentTo($doctor, ResetPassword::class);
+        Notification::assertSentTo($doctor, DoctorResetPassword::class);
+    }
+
+    public function test_password_reset_email_renders_thera_branding_and_a_valid_link(): void
+    {
+        config(['mail.default' => 'array', 'auth.passwords.doctors.expire' => 37]);
+        $doctor = Doctor::factory()->create(['email' => 'doctor@example.com']);
+        $transport = Mail::mailer()->getSymfonyTransport();
+        $this->assertInstanceOf(ArrayTransport::class, $transport);
+
+        $this->post(route('doctor.password.email'), ['identity' => $doctor->email])
+            ->assertRedirect();
+
+        $email = $transport->messages()->sole()->getOriginalMessage();
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertSame('doctor@example.com', $email->getTo()[0]->getAddress());
+        $this->assertSame('إعادة تعيين كلمة المرور | ثييرا', $email->getSubject());
+        $this->assertStringContainsString('src="cid:', $email->getHtmlBody());
+        $this->assertStringContainsString('dir="rtl"', $email->getHtmlBody());
+        $this->assertSame('thera-logo.png', $email->getAttachments()[0]->getFilename());
+        $this->assertStringContainsString('بعد 37 دقيقة', $email->getHtmlBody());
+        $this->assertStringContainsString('بعد 37 دقيقة', $email->getTextBody());
+        $this->assertSame(1, preg_match('~href="([^"]+/doctor/reset-password/[^"]+)"~', $email->getHtmlBody(), $link));
+        $resetUrl = html_entity_decode($link[1]);
+        $this->assertStringContainsString($resetUrl, $email->getTextBody());
+        $this->assertTrue(Password::broker('doctors')->tokenExists($doctor, basename(parse_url($resetUrl, PHP_URL_PATH))));
     }
 
     public function test_unknown_identity_receives_the_same_generic_response(): void
